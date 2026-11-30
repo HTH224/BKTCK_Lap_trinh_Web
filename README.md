@@ -1,4 +1,6 @@
-# Quản lý nhà trọ — repo nộp bài
+# BKTCK_Lap_trinh_Web
+
+## Quản lý nhà trọ — repo nộp bài
 
 Đây là repo làm bài theo từng ngày. Bản đầy đủ trong thư mục tham khảo khác, không đưa nguyên khối vào repo này. Mỗi commit cần khớp với phần mà nhóm đã tự làm, chạy và có thể giải thích khi bảo vệ.
 
@@ -37,24 +39,9 @@ Dừng bằng Ctrl+C tại cửa sổ đang chạy.
 - Không commit .env, mật khẩu hoặc node_modules.
 - Không tạo commit lùi ngày. Ghi nhận phần việc thật của từng thành viên.
 
-## Cấu hình GitHub
+## Commit và push hằng ngày
 
-Tạo một repository rỗng trên GitHub. Trước commit đầu, thiết lập tên và email của chính bạn trong terminal:
-
-    git config user.name "Tên của bạn"
-    git config user.email "email GitHub của bạn"
-
-Sau đó thêm các file và tạo commit đầu:
-
-    git add .
-    git commit -m "Khoi tao giao dien va API"
-
-Kết nối repository và đẩy commit đầu:
-
-    git remote add origin https://github.com/TEN_NHOM/quan-ly-nha-tro.git
-    git push -u origin main
-
-Từ những ngày sau, sau mỗi phần việc hoàn tất:
+Repo GitHub của nhóm là HTH224/BKTCK_Lap_trinh_Web. Mỗi ngày, sau khi hoàn thành và hiểu được một phần, chạy:
 
     git add .
     git commit -m "Mo ta phan vua lam"
