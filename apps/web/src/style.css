@@ -1,0 +1,26 @@
+:root {
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #21324a;
+  background: #f4f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+.page { min-height: 100vh; display: grid; place-items: center; padding: 28px; }
+.welcome { width: min(560px, 100%); padding: 48px; border: 1px solid #e5ebf2; border-radius: 20px; background: #fff; box-shadow: 0 18px 60px #3447610c; text-align: center; }
+.mark { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 27px; border-radius: 17px; background: #e9efff; color: #4369cc; font-size: 15px; font-weight: 800; }
+.eyebrow { margin: 0 0 10px; color: #6480c5; font-size: 10px; font-weight: 800; letter-spacing: 1.5px; }
+h1 { margin: 0; color: #213450; font-size: clamp(28px, 6vw, 40px); letter-spacing: -1.2px; }
+.intro { max-width: 390px; margin: 14px auto 25px; color: #78879a; font-size: 14px; line-height: 1.7; }
+.connection { display: inline-flex; align-items: center; gap: 9px; padding: 9px 13px; border: 1px solid #e8edf3; border-radius: 999px; color: #617188; font-size: 12px; }
+.connection.connected { border-color: #c9ead9; background: #f2fbf6; color: #28754f; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #e1a34b; }
+.connected .dot { background: #36a774; }
+footer { position: fixed; bottom: 22px; color: #9aa5b2; font-size: 11px; }
+@media (max-width: 520px) {
+  .welcome { padding: 36px 23px; }
+  .intro { font-size: 12px; }
+  footer { bottom: 13px; }
+}
