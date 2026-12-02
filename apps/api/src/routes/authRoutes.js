@@ -31,7 +31,12 @@ function createToken(user) {
 }
 
 function publicUser(user) {
-  return { id: user.id, fullName: user.fullName, email: user.email, role: user.role };
+  const email = user.email || "";
+  const fullName = typeof user.fullName === "string" && user.fullName.trim()
+    ? user.fullName.trim()
+    : email.split("@")[0] || "Người dùng";
+
+  return { id: user.id, fullName, email, role: user.role || "owner" };
 }
 
 router.post("/register", async (req, res, next) => {

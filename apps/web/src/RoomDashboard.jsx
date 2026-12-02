@@ -26,6 +26,11 @@ function formatMoney(value) {
 
 export default function RoomDashboard() {
   const { user, logout, apiRequest } = useAuth();
+  const displayName = typeof user?.fullName === "string" && user.fullName.trim()
+    ? user.fullName.trim()
+    : typeof user?.email === "string" && user.email
+      ? user.email.split("@")[0]
+      : "Người dùng";
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -147,8 +152,11 @@ export default function RoomDashboard() {
           <p>Các tính năng khách thuê và hóa đơn sẽ được bổ sung tiếp theo.</p>
         </div>
         <div className="sidebar-user">
-          <span className="user-avatar">{user.fullName.trim().charAt(0).toUpperCase()}</span>
-          <span className="user-details"><strong>{user.fullName}</strong><small>{user.role === "owner" ? "Chủ nhà trọ" : "Nhân viên"}</small></span>
+          <span className="user-avatar">{displayName.charAt(0).toUpperCase()}</span>
+          <span className="user-details">
+            <strong>{displayName}</strong>
+            <small>{user.role === "owner" ? "Chủ nhà trọ" : "Nhân viên"}</small>
+          </span>
           <button className="logout-button" type="button" onClick={logout} title="Đăng xuất" aria-label="Đăng xuất"><Icon name="logout" size={17} /></button>
         </div>
       </aside>

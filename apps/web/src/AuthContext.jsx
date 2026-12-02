@@ -2,6 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 const AuthContext = createContext(null);
 
+function normalizeUser(user = {}) {
+  const email = typeof user.email === "string" ? user.email : "";
+  const fullName = typeof user.fullName === "string" && user.fullName.trim()
+    ? user.fullName.trim()
+    : typeof user.name === "string" && user.name.trim()
+      ? user.name.trim()
+      : email.split("@")[0] || "Người dùng";
+
+  return { ...user, fullName, email, role: user.role || "owner" };
+}
+
 async function sendAuthRequest(path, data, token) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -64,7 +75,7 @@ export function AuthProvider({ children }) {
     setLoading(true);
     sendAuthRequest("/api/auth/me", null, token)
       .then((result) => {
-        if (active) setUser(result.user);
+        if (active) setUser(normalizeUser(result.user));
       })
       .catch((error) => {
         if (!active) return;
@@ -87,7 +98,7 @@ export function AuthProvider({ children }) {
     const result = await sendAuthRequest(path, data);
     localStorage.setItem("nhaTroToken", result.token);
     setToken(result.token);
-    setUser(result.user);
+    setUser(normalizeUser(result.user));
   }
 
   function register(fullName, email, password) {
