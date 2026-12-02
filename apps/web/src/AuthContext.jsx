@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 const AuthContext = createContext(null);
 
@@ -22,10 +22,36 @@ async function sendAuthRequest(path, data, token) {
   return result;
 }
 
+async function sendApiRequest(path, options, token) {
+  const headers = {};
+  if (options.body) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(path, {
+    method: options.method || "GET",
+    headers,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const result = response.status === 204 ? null : await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const error = new Error(result?.message || "Không gửi được yêu cầu. Vui lòng thử lại.");
+    error.status = response.status;
+    throw error;
+  }
+
+  return result;
+}
+
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem("nhaTroToken"));
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(token));
+
+  const apiRequest = useCallback(
+    (path, options = {}) => sendApiRequest(path, options, token),
+    [token]
+  );
 
   useEffect(() => {
     if (!token) {
@@ -79,7 +105,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, register, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, register, login, logout, apiRequest }}>
       {children}
     </AuthContext.Provider>
   );

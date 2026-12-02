@@ -8,14 +8,14 @@
 
 - React và Vite: giao diện.
 - Node.js và Express: API.
-- MongoDB và Mongoose: lưu tài khoản.
+- MongoDB và Mongoose: lưu dữ liệu.
 
-### Phần nhóm đang làm
+### Phần đã làm
 
-- Đăng ký và đăng nhập bằng email.
-- Mật khẩu được mã hóa trước khi lưu.
-- API trả về JWT để xác nhận người dùng đã đăng nhập.
-- Xem thông tin tài khoản và đăng xuất.
+- Đăng ký, đăng nhập; mật khẩu được mã hóa và tài khoản được xác thực bằng JWT.
+- Thêm, xem, sửa, xóa phòng trọ.
+- Tìm phòng theo mã hoặc ghi chú; lọc phòng theo tình trạng.
+- Mỗi tài khoản chỉ xem và sửa phòng do mình quản lý.
 
 ### Chạy chương trình
 
@@ -27,4 +27,4 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Kiểm tra `MONGODB_URI` và đổi `JWT_SECRET` trong file `.env`. Sau đó mở `http://localhost:5173` trên trình duyệt. Nếu dùng MongoDB Atlas, thay `MONGODB_URI` bằng connection string của nhóm.
+Kiểm tra `MONGODB_URI` và đổi `JWT_SECRET` trong `.env`. Mở `http://localhost:5173` trên trình duyệt để sử dụng.
