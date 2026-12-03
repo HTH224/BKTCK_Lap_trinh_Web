@@ -10,7 +10,7 @@ function normalizeUser(user = {}) {
       ? user.name.trim()
       : email.split("@")[0] || "Người dùng";
 
-  return { ...user, fullName, email, role: user.role || "member" };
+  return { ...user, fullName, email, role: user.role || "tenant" };
 }
 
 async function sendAuthRequest(path, data, token) {

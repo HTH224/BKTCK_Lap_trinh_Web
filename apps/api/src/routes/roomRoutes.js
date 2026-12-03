@@ -1,6 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import Room from "../models/Room.js";
+import Tenant from "../models/Tenant.js";
 import requireAuth from "../middleware/requireAuth.js";
 import requireOwner from "../middleware/requireOwner.js";
 
@@ -86,6 +87,10 @@ router.patch("/:id", async (req, res, next) => {
     const result = readRoomInput(req.body);
     if (result.error) return res.status(400).json({ message: result.error });
 
+    if (result.room.status === "available" && await Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub })) {
+      return res.status(409).json({ message: "Phòng đang có người thuê. Hãy chuyển hoặc xóa hồ sơ trước khi đặt phòng thành còn trống." });
+    }
+
     const room = await Room.findOneAndUpdate(
       { _id: req.params.id, ownerId: req.auth.sub },
       result.room,
@@ -106,6 +111,11 @@ router.delete("/:id", async (req, res, next) => {
     if (!databaseReady(res)) return;
     if (!mongoose.isValidObjectId(req.params.id)) {
       return res.status(400).json({ message: "Mã phòng không hợp lệ." });
+    }
+
+    const hasTenant = await Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub });
+    if (hasTenant) {
+      return res.status(409).json({ message: "Phòng đang được gán cho người thuê. Hãy chuyển hoặc xóa hồ sơ người thuê trước." });
     }
 
     const room = await Room.findOneAndDelete({ _id: req.params.id, ownerId: req.auth.sub });

@@ -14,7 +14,7 @@ function configuredOwnerEmail() {
 
 function roleForEmail(email) {
   const ownerEmail = configuredOwnerEmail();
-  return ownerEmail && String(email).trim().toLowerCase() === ownerEmail ? "owner" : "member";
+  return ownerEmail && String(email).trim().toLowerCase() === ownerEmail ? "owner" : "tenant";
 }
 
 function checkServiceConfig(res) {

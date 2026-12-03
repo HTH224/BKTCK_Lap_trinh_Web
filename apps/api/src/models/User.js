@@ -24,8 +24,8 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["owner", "member"],
-      default: "member",
+      enum: ["owner", "tenant"],
+      default: "tenant",
     },
   },
   { timestamps: true }

@@ -92,7 +92,7 @@ export default function AuthScreen() {
         <div className="auth-content">
           <span className="form-kicker">{mode === "login" ? "CHÀO MỪNG TRỞ LẠI" : "BẮT ĐẦU SỬ DỤNG"}</span>
           <h2>{mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</h2>
-          <p className="auth-description">{mode === "login" ? "Nhập thông tin để vào hệ thống quản lý." : "Đăng ký bằng email. Tài khoản sẽ được lưu; chỉ email chủ nhà mới quản lý được phòng."}</p>
+          <p className="auth-description">{mode === "login" ? "Nhập thông tin để vào không gian của bạn." : "Đăng ký bằng email. Chủ nhà sẽ liên kết người thuê với phòng trọ."}</p>
 
           <form className="auth-form" onSubmit={submitForm}>
             {mode === "register" && (
