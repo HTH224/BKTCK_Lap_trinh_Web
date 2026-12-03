@@ -2,11 +2,13 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Room from "../models/Room.js";
 import requireAuth from "../middleware/requireAuth.js";
+import requireOwner from "../middleware/requireOwner.js";
 
 const router = Router();
 const roomStatuses = ["available", "occupied", "maintenance"];
 
 router.use(requireAuth);
+router.use(requireOwner);
 
 function databaseReady(res) {
   if (mongoose.connection.readyState === 1) return true;
@@ -31,8 +33,8 @@ function readRoomInput(body) {
   if (!Number.isFinite(area) || area < 1 || area > 1000) {
     return { error: "Diện tích cần từ 1 đến 1.000 m²." };
   }
-  if (!Number.isFinite(monthlyRent) || monthlyRent < 1 || monthlyRent > 1000000000) {
-    return { error: "Giá thuê cần lớn hơn 0 và không vượt quá 1 tỷ đồng." };
+  if (!Number.isInteger(monthlyRent) || monthlyRent < 1 || monthlyRent > 1000000000) {
+    return { error: "Giá thuê cần là số nguyên đồng, lớn hơn 0 và không vượt quá 1 tỷ." };
   }
   if (!roomStatuses.includes(status)) {
     return { error: "Tình trạng phòng chưa hợp lệ." };

@@ -92,7 +92,7 @@ export default function AuthScreen() {
         <div className="auth-content">
           <span className="form-kicker">{mode === "login" ? "CHÀO MỪNG TRỞ LẠI" : "BẮT ĐẦU SỬ DỤNG"}</span>
           <h2>{mode === "login" ? "Đăng nhập" : "Tạo tài khoản"}</h2>
-          <p className="auth-description">{mode === "login" ? "Nhập thông tin để vào hệ thống quản lý." : "Tạo tài khoản chủ nhà trọ của bạn."}</p>
+          <p className="auth-description">{mode === "login" ? "Nhập thông tin để vào hệ thống quản lý." : "Đăng ký bằng email. Tài khoản sẽ được lưu; chỉ email chủ nhà mới quản lý được phòng."}</p>
 
           <form className="auth-form" onSubmit={submitForm}>
             {mode === "register" && (
@@ -103,7 +103,7 @@ export default function AuthScreen() {
             )}
             <label>
               Email
-              <input name="email" type="email" value={form.email} onChange={updateField} autoComplete="email" placeholder="ban@example.com" required />
+              <input name="email" type="email" value={form.email} onChange={updateField} autoComplete="email" placeholder="ban@gmail.com" required />
             </label>
             <label>
               Mật khẩu

@@ -73,7 +73,8 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
               <input name="area" type="number" min="1" max="1000" step="0.5" value={form.area} onChange={updateField} required />
             </label>
             <label className="field-wide">Giá thuê mỗi tháng (₫)
-              <input name="monthlyRent" type="number" min="1" max="1000000000" step="10000" value={form.monthlyRent} onChange={updateField} required />
+              <input name="monthlyRent" type="number" inputMode="numeric" min="1" max="1000000000" step="1" value={form.monthlyRent} onChange={updateField} required />
+              <small className="field-hint">Nhập số nguyên đồng, ví dụ 200000.</small>
             </label>
             <label className="field-wide">Tình trạng
               <select name="status" value={form.status} onChange={updateField}>

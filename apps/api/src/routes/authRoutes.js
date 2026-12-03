@@ -8,6 +8,15 @@ import requireAuth from "../middleware/requireAuth.js";
 const router = Router();
 const passwordRounds = 10;
 
+function configuredOwnerEmail() {
+  return String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+}
+
+function roleForEmail(email) {
+  const ownerEmail = configuredOwnerEmail();
+  return ownerEmail && String(email).trim().toLowerCase() === ownerEmail ? "owner" : "member";
+}
+
 function checkServiceConfig(res) {
   if (mongoose.connection.readyState !== 1) {
     res.status(503).json({ message: "Chưa kết nối MongoDB. Hãy kiểm tra MONGODB_URI trong file .env." });
@@ -23,8 +32,9 @@ function checkServiceConfig(res) {
 }
 
 function createToken(user) {
+  const email = String(user.email || "").trim().toLowerCase();
   return jwt.sign(
-    { sub: user.id, role: user.role },
+    { sub: user.id, email, role: roleForEmail(email) },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || "1d" }
   );
@@ -36,7 +46,7 @@ function publicUser(user) {
     ? user.fullName.trim()
     : email.split("@")[0] || "Người dùng";
 
-  return { id: user.id, fullName, email, role: user.role || "owner" };
+  return { id: user.id, fullName, email, role: roleForEmail(email) };
 }
 
 router.post("/register", async (req, res, next) => {
@@ -63,7 +73,7 @@ router.post("/register", async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(password, passwordRounds);
-    const user = await User.create({ fullName, email, passwordHash });
+    const user = await User.create({ fullName, email, passwordHash, role: roleForEmail(email) });
 
     return res.status(201).json({ token: createToken(user), user: publicUser(user) });
   } catch (error) {

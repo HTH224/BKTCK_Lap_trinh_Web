@@ -15,6 +15,7 @@ const iconPaths = {
   arrow: ["M5 12h14", "m12 5 7 7-7 7"],
   building: ["M3 21h18", "M5 21V7l8-4v18", "M19 21V11l-6-4", "M9 9v.01", "M9 12v.01", "M9 15v.01", "M9 18v.01"],
   spark: ["m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z", "M19 14v4", "M17 16h4"],
+  lock: ["M5 11h14v10H5z", "M8 11V7a4 4 0 0 1 8 0v4", "M12 15v2"],
 };
 
 export default function Icon({ name, size = 18, strokeWidth = 1.8, ...props }) {

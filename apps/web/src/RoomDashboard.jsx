@@ -70,6 +70,10 @@ export default function RoomDashboard() {
     occupied: rooms.filter((room) => room.status === "occupied").length,
     maintenance: rooms.filter((room) => room.status === "maintenance").length,
   }), [rooms]);
+  const occupiedMonthlyRent = rooms.reduce(
+    (total, room) => total + (room.status === "occupied" ? Number(room.monthlyRent) || 0 : 0),
+    0
+  );
 
   const filteredRooms = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
@@ -197,6 +201,49 @@ export default function RoomDashboard() {
               <div className="stat-card-top"><span>Đang bảo trì</span><span className="stat-icon stat-orange"><Icon name="building" /></span></div>
               <strong>{counts.maintenance}</strong>
               <small>Chưa thể cho thuê</small>
+            </article>
+          </section>
+
+          <section className="overview-showcase" aria-label="Tổng quan hoạt động">
+            <article className="overview-banner">
+              <div className="overview-banner-copy">
+                <span className="overview-kicker"><Icon name="spark" size={13} /> KHÔNG GIAN CỦA BẠN</span>
+                <h2>Quản lý gọn gàng,<br /><span>vận hành an tâm.</span></h2>
+                <p>{counts.all ? `Bạn đang quản lý ${counts.all} phòng, trong đó ${counts.occupied} phòng có khách thuê.` : "Bắt đầu thêm phòng để theo dõi hoạt động nhà trọ tại một nơi."}</p>
+                <div className="overview-facts"><span><Icon name="rooms" size={15} />{counts.all} phòng</span><span><Icon name="check" size={15} />{counts.available} phòng trống</span></div>
+              </div>
+              <div className="property-art" role="img" aria-label="Minh họa tòa nhà cho thuê">
+                <svg viewBox="0 0 340 220" role="img" aria-hidden="true">
+                  <defs><linearGradient id="property-sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dce8ff" /><stop offset="1" stopColor="#f1f5ff" /></linearGradient><linearGradient id="property-building" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#dce7fb" /></linearGradient></defs>
+                  <rect width="340" height="220" rx="22" fill="url(#property-sky)" />
+                  <circle cx="272" cy="48" r="22" fill="#ffd991" />
+                  <path d="M0 167c41-24 76-21 112-6 40 17 73 15 111-3 43-21 75-14 117 6v56H0z" fill="#c9ddcf" />
+                  <path d="M63 194V83l58-29 59 29v111z" fill="url(#property-building)" stroke="#c4d2ea" strokeWidth="2" />
+                  <path d="M121 54v140" stroke="#c4d2ea" strokeWidth="2" />
+                  <path d="M63 111h117M63 148h117" stroke="#c4d2ea" strokeWidth="2" />
+                  <path d="M78 96h20v-20H78zm39 0h20v-20h-20zm39 0h10V76h-10zM78 134h20v-20H78zm39 0h20v-20h-20zm39 0h10v-20h-10z" fill="#91ade4" />
+                  <path d="M101 194v-29a20 20 0 0 1 40 0v29" fill="#617fc6" />
+                  <path d="M52 194h133" stroke="#a8bcae" strokeWidth="4" strokeLinecap="round" />
+                  <path d="M235 190v-36h24v36m-18-26h12m-12 9h12" fill="#89a58c" stroke="#6f9276" strokeWidth="3" strokeLinejoin="round" />
+                  <path d="M242 154c-12-9-8-23 1-27 8 7 10 17 5 27m10 1c1-11 11-16 19-12-1 11-8 17-19 17" fill="#75a583" />
+                  <path d="M225 194h61" stroke="#a8bcae" strokeWidth="4" strokeLinecap="round" />
+                </svg>
+                <div className="property-art-note"><span><Icon name="check" size={14} /></span><div><strong>Nhà trọ của bạn</strong><small>Mọi thông tin trong tầm tay</small></div></div>
+              </div>
+            </article>
+
+            <article className="overview-occupancy">
+              <div className="overview-panel-heading"><div><span>HIỆU SUẤT</span><strong>Tình trạng cho thuê</strong></div><span className="overview-panel-icon"><Icon name="dashboard" size={17} /></span></div>
+              <div className="occupancy-body">
+                <svg className="occupancy-ring" viewBox="0 0 100 100" role="img" aria-label={`Tỷ lệ lấp đầy ${occupancyRate}%`}>
+                  <circle cx="50" cy="50" r="39" fill="none" stroke="#edf1f7" strokeWidth="9" />
+                  <circle cx="50" cy="50" r="39" fill="none" stroke="#5676d0" strokeWidth="9" strokeLinecap="round" strokeDasharray="245" strokeDashoffset={245 - occupancyRate * 2.45} transform="rotate(-90 50 50)" />
+                  <text x="50" y="47" textAnchor="middle" className="occupancy-value">{occupancyRate}%</text>
+                  <text x="50" y="61" textAnchor="middle" className="occupancy-caption">LẤP ĐẦY</text>
+                </svg>
+                <div className="occupancy-copy"><strong>{counts.occupied} phòng đang thuê</strong><p>{counts.all ? `${counts.available} phòng có thể đón khách mới` : "Thêm phòng để xem tỷ lệ lấp đầy"}</p></div>
+              </div>
+              <div className="occupancy-revenue"><span>Giá thuê các phòng đang có khách / tháng</span><strong>{formatMoney(occupiedMonthlyRent)}</strong></div>
             </article>
           </section>
 
