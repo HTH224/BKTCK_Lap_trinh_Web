@@ -8,6 +8,10 @@ const emptyRoom = {
   monthlyRent: "3000000",
   status: "available",
   note: "",
+  description: "",
+  imageUrl: "",
+  imageSource: "",
+  amenities: "",
 };
 
 export default function RoomDialog({ room, onClose, onSave, saving }) {
@@ -24,6 +28,10 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
         monthlyRent: String(room.monthlyRent),
         status: room.status,
         note: room.note || "",
+        description: room.description || "",
+        imageUrl: room.imageUrl || "",
+        imageSource: room.imageSource || "",
+        amenities: Array.isArray(room.amenities) ? room.amenities.join(", ") : "",
       });
     }
   }, [room]);
@@ -43,6 +51,10 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
         monthlyRent: Number(form.monthlyRent),
         status: form.status,
         note: form.note.trim(),
+        description: form.description.trim(),
+        imageUrl: form.imageUrl.trim(),
+        imageSource: form.imageSource.trim(),
+        amenities: form.amenities.split(",").map((item) => item.trim()).filter(Boolean),
       });
     } catch (saveError) {
       setError(saveError.message);
@@ -79,12 +91,26 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
             <label className="field-wide">Tình trạng
               <select name="status" value={form.status} onChange={updateField}>
                 <option value="available">Còn trống</option>
+                <option value="reserved" disabled={room?.status !== "reserved"}>Đã có đề nghị thuê</option>
                 <option value="occupied">Đang thuê</option>
                 <option value="maintenance">Đang bảo trì</option>
               </select>
             </label>
             <label className="field-wide">Ghi chú <span className="optional-label">Không bắt buộc</span>
               <textarea name="note" value={form.note} onChange={updateField} maxLength={300} rows={3} placeholder="Ví dụ: Có ban công, gần cầu thang…" />
+            </label>
+            <label className="field-wide">Mô tả phòng <span className="optional-label">Không bắt buộc</span>
+              <textarea name="description" value={form.description} onChange={updateField} maxLength={500} rows={3} placeholder="Mô tả ánh sáng, nội thất và điểm nổi bật của phòng…" />
+            </label>
+            <label className="field-wide">Tiện nghi <span className="optional-label">Ngăn cách bằng dấu phẩy</span>
+              <input name="amenities" value={form.amenities} onChange={updateField} placeholder="Wi-Fi, máy lạnh, chỗ để xe" />
+            </label>
+            <label className="field-wide">Đường dẫn ảnh phòng <span className="optional-label">Không bắt buộc</span>
+              <input name="imageUrl" type="url" value={form.imageUrl} onChange={updateField} maxLength={1000} placeholder="https://images.unsplash.com/…" />
+            </label>
+            <label className="field-wide">Nguồn ảnh <span className="optional-label">Không bắt buộc</span>
+              <input name="imageSource" type="url" value={form.imageSource} onChange={updateField} maxLength={1000} placeholder="Liên kết trang chứa ảnh" />
+              <small className="field-hint">Ảnh trên trang cho thuê chỉ mang tính minh họa; hãy thay bằng ảnh đúng phòng trước khi công khai.</small>
             </label>
           </div>
           {error && <p className="form-message" role="alert">{error}</p>}

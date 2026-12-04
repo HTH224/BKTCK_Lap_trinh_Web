@@ -36,7 +36,7 @@ const roomSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["available", "occupied", "maintenance"],
+      enum: ["available", "reserved", "occupied", "maintenance"],
       default: "available",
     },
     note: {
@@ -44,6 +44,29 @@ const roomSchema = new mongoose.Schema(
       trim: true,
       maxlength: 300,
       default: "",
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    imageUrl: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    imageSource: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    amenities: {
+      type: [String],
+      default: [],
+      validate: (items) => items.length <= 12,
     },
   },
   { timestamps: true }

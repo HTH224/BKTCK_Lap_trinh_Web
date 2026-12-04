@@ -3,9 +3,11 @@ import { useAuth } from "./AuthContext";
 import Icon from "./Icon";
 import RoomDialog from "./RoomDialog";
 import TenantManagement from "./TenantManagement";
+import ContractManagement from "./ContractManagement";
 
 const statusLabels = {
   available: "Còn trống",
+  reserved: "Chờ hợp đồng",
   occupied: "Đang thuê",
   maintenance: "Bảo trì",
 };
@@ -13,6 +15,7 @@ const statusLabels = {
 const statusFilters = [
   { id: "all", label: "Tất cả" },
   { id: "available", label: "Còn trống" },
+  { id: "reserved", label: "Chờ hợp đồng" },
   { id: "occupied", label: "Đang thuê" },
   { id: "maintenance", label: "Bảo trì" },
 ];
@@ -69,6 +72,7 @@ export default function RoomDashboard() {
   const counts = useMemo(() => ({
     all: rooms.length,
     available: rooms.filter((room) => room.status === "available").length,
+    reserved: rooms.filter((room) => room.status === "reserved").length,
     occupied: rooms.filter((room) => room.status === "occupied").length,
     maintenance: rooms.filter((room) => room.status === "maintenance").length,
   }), [rooms]);
@@ -147,7 +151,7 @@ export default function RoomDashboard() {
           <button className={`nav-item ${activeView === "overview" ? "active" : ""}`} type="button" onClick={() => setActiveView("overview")} aria-current={activeView === "overview" ? "page" : undefined}><Icon name="dashboard" /><span>Tổng quan</span></button>
           <button className={`nav-item ${activeView === "rooms" ? "active" : ""}`} type="button" onClick={() => setActiveView("rooms")} aria-current={activeView === "rooms" ? "page" : undefined}><Icon name="rooms" /><span>Quản lý phòng</span><i>{counts.all}</i></button>
           <button className={`nav-item ${activeView === "tenants" ? "active" : ""}`} type="button" onClick={() => setActiveView("tenants")} aria-current={activeView === "tenants" ? "page" : undefined}><Icon name="people" /><span>Người thuê</span></button>
-          <span className="nav-item nav-disabled"><Icon name="file" /><span>Hợp đồng</span><small>Sắp tới</small></span>
+          <button className={`nav-item ${activeView === "contracts" ? "active" : ""}`} type="button" onClick={() => setActiveView("contracts")} aria-current={activeView === "contracts" ? "page" : undefined}><Icon name="file" /><span>Hợp đồng</span></button>
           <span className="nav-item nav-disabled"><Icon name="receipt" /><span>Hóa đơn</span><small>Sắp tới</small></span>
         </nav>
 
@@ -169,12 +173,12 @@ export default function RoomDashboard() {
 
       <main className="dashboard-main" id="tong-quan">
         <header className="topbar">
-          <div className="breadcrumb"><span>Không gian của tôi</span><b>/</b><strong>{activeView === "tenants" ? "Người thuê" : activeView === "rooms" ? "Quản lý phòng" : "Tổng quan"}</strong></div>
+          <div className="breadcrumb"><span>Không gian của tôi</span><b>/</b><strong>{activeView === "tenants" ? "Người thuê" : activeView === "rooms" ? "Quản lý phòng" : activeView === "contracts" ? "Hợp đồng" : "Tổng quan"}</strong></div>
           <div className="topbar-right"><span className="date-label">{today}</span><span className="topbar-divider" /><span className="online-pill"><i /> Đang hoạt động</span></div>
         </header>
 
         <div className="dashboard-content" id="phong-tro">
-          {activeView !== "tenants" && <section className="page-heading">
+          {activeView !== "tenants" && activeView !== "contracts" && <section className="page-heading">
             <div>
               <span className="section-kicker">{activeView === "rooms" ? "QUẢN LÝ TÀI SẢN" : "TỔNG QUAN NHÀ TRỌ"}</span>
               <h1>{activeView === "rooms" ? "Quản lý phòng" : "Tổng quan"}</h1>
@@ -183,7 +187,7 @@ export default function RoomDashboard() {
             {activeView === "rooms" && <button className="button-primary add-room-button" type="button" onClick={openNewRoom}><Icon name="plus" size={17} /> Thêm phòng</button>}
           </section>}
 
-          {activeView !== "tenants" && <section className="stats-grid" aria-label="Thống kê phòng">
+          {(activeView === "overview" || activeView === "rooms") && <section className="stats-grid" aria-label="Thống kê phòng">
             <article className="stat-card">
               <div className="stat-card-top"><span>Tổng số phòng</span><span className="stat-icon stat-blue"><Icon name="rooms" /></span></div>
               <strong>{counts.all}</strong>
@@ -293,6 +297,7 @@ export default function RoomDashboard() {
             {!loading && filteredRooms.length > 0 && <div className="table-footer">Đang hiển thị <strong>{filteredRooms.length}</strong> trên <strong>{rooms.length}</strong> phòng</div>}
           </section>}
           {activeView === "tenants" && <TenantManagement rooms={rooms} onOpenRooms={() => setActiveView("rooms")} onRoomsChanged={loadRooms} />}
+          {activeView === "contracts" && <ContractManagement />}
           <footer className="dashboard-footer">NhàTrọ.app <span>·</span> Quản lý nhà trọ đơn giản hơn mỗi ngày</footer>
         </div>
       </main>

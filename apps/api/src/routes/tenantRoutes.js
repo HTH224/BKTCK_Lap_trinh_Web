@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Room from "../models/Room.js";
 import Tenant from "../models/Tenant.js";
+import Contract from "../models/Contract.js";
 import User from "../models/User.js";
 import requireAuth from "../middleware/requireAuth.js";
 import requireOwner from "../middleware/requireOwner.js";
@@ -126,6 +127,9 @@ router.post("/", async (req, res, next) => {
     if (room.status === "maintenance") {
       return res.status(400).json({ message: "Không thể xếp người thuê vào phòng đang bảo trì." });
     }
+    if (room.status === "reserved") {
+      return res.status(409).json({ message: "Phòng đang được giữ cho một đề nghị hợp đồng. Hãy xử lý đề nghị đó trước." });
+    }
 
     const result = readTenantInput(req.body, room);
     if (result.error) return res.status(400).json({ message: result.error });
@@ -163,8 +167,19 @@ router.patch("/:id", async (req, res, next) => {
     if (!room) return res.status(404).json({ message: "Không tìm thấy phòng trọ." });
     const oldRoomId = String(tenant.roomId);
     const movingRooms = oldRoomId !== roomId;
+    if (movingRooms && await Contract.exists({
+      ownerId: req.auth.sub,
+      roomId: oldRoomId,
+      status: "signed",
+      "terms.endDate": { $gte: new Date() },
+    })) {
+      return res.status(409).json({ message: "Phòng đang có hợp đồng còn thời hạn. Hãy kết thúc hợp đồng trước khi chuyển người thuê." });
+    }
     if (movingRooms && room.status === "maintenance") {
       return res.status(400).json({ message: "Không thể xếp người thuê vào phòng đang bảo trì." });
+    }
+    if (movingRooms && room.status === "reserved") {
+      return res.status(409).json({ message: "Phòng đang được giữ cho một đề nghị hợp đồng. Hãy xử lý đề nghị đó trước." });
     }
 
     const result = readTenantInput(req.body, room);
@@ -201,8 +216,17 @@ router.delete("/:id", async (req, res, next) => {
       return res.status(400).json({ message: "Hồ sơ người thuê không hợp lệ." });
     }
 
-    const tenant = await Tenant.findOneAndDelete({ _id: req.params.id, ownerId: req.auth.sub });
+    const tenant = await Tenant.findOne({ _id: req.params.id, ownerId: req.auth.sub });
     if (!tenant) return res.status(404).json({ message: "Không tìm thấy hồ sơ người thuê." });
+    if (await Contract.exists({
+      ownerId: req.auth.sub,
+      roomId: tenant.roomId,
+      status: "signed",
+      "terms.endDate": { $gte: new Date() },
+    })) {
+      return res.status(409).json({ message: "Phòng đang có hợp đồng còn thời hạn. Hãy kết thúc hợp đồng trước khi xóa hồ sơ người thuê." });
+    }
+    await tenant.deleteOne();
 
     await Room.updateOne(
       { _id: tenant.roomId, ownerId: req.auth.sub, status: { $ne: "maintenance" } },

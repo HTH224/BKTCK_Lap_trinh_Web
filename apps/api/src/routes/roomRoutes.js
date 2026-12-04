@@ -2,14 +2,15 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import Room from "../models/Room.js";
 import Tenant from "../models/Tenant.js";
+import Contract from "../models/Contract.js";
+import User from "../models/User.js";
 import requireAuth from "../middleware/requireAuth.js";
 import requireOwner from "../middleware/requireOwner.js";
 
 const router = Router();
-const roomStatuses = ["available", "occupied", "maintenance"];
+const roomStatuses = ["available", "reserved", "occupied", "maintenance"];
 
 router.use(requireAuth);
-router.use(requireOwner);
 
 function databaseReady(res) {
   if (mongoose.connection.readyState === 1) return true;
@@ -24,6 +25,12 @@ function readRoomInput(body) {
   const monthlyRent = Number(body.monthlyRent);
   const status = String(body.status || "available");
   const note = String(body.note || "").trim();
+  const description = String(body.description || "").trim();
+  const imageUrl = String(body.imageUrl || "").trim();
+  const imageSource = String(body.imageSource || "").trim();
+  const amenities = Array.isArray(body.amenities)
+    ? body.amenities.map((item) => String(item).trim()).filter(Boolean).slice(0, 12)
+    : String(body.amenities || "").split(",").map((item) => item.trim()).filter(Boolean).slice(0, 12);
 
   if (roomNumber.length < 1 || roomNumber.length > 20) {
     return { error: "Mã phòng cần có từ 1 đến 20 ký tự." };
@@ -43,13 +50,39 @@ function readRoomInput(body) {
   if (note.length > 300) {
     return { error: "Ghi chú không được dài quá 300 ký tự." };
   }
+  if (description.length > 500) {
+    return { error: "Mô tả không được dài quá 500 ký tự." };
+  }
+  for (const [label, value] of [["Ảnh phòng", imageUrl], ["Nguồn ảnh", imageSource]]) {
+    if (value && (!/^https?:\/\//i.test(value) || value.length > 1000)) {
+      return { error: `${label} cần là đường dẫn http hoặc https hợp lệ.` };
+    }
+  }
 
-  return { room: { roomNumber, floor, area, monthlyRent, status, note } };
+  return { room: { roomNumber, floor, area, monthlyRent, status, note, description, imageUrl, imageSource, amenities } };
 }
 
 function isDuplicateRoom(error) {
   return error.code === 11000;
 }
+
+router.get("/available", async (req, res, next) => {
+  try {
+    if (!databaseReady(res)) return;
+    const ownerEmail = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
+    if (!ownerEmail) return res.json({ rooms: [] });
+    const owner = await User.findOne({ email: ownerEmail }).select("_id");
+    if (!owner) return res.json({ rooms: [] });
+    const rooms = await Room.find({ ownerId: owner.id, status: "available" })
+      .select("roomNumber floor area monthlyRent status note description imageUrl imageSource amenities")
+      .sort({ roomNumber: 1 });
+    return res.json({ rooms });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.use(requireOwner);
 
 router.get("/", async (req, res, next) => {
   try {
@@ -66,6 +99,9 @@ router.post("/", async (req, res, next) => {
     if (!databaseReady(res)) return;
     const result = readRoomInput(req.body);
     if (result.error) return res.status(400).json({ message: result.error });
+    if (result.room.status === "reserved") {
+      return res.status(400).json({ message: "Trạng thái chờ hợp đồng được hệ thống tự cập nhật khi có đề nghị thuê." });
+    }
 
     const room = await Room.create({ ...result.room, ownerId: req.auth.sub });
     return res.status(201).json({ room });
@@ -87,8 +123,20 @@ router.patch("/:id", async (req, res, next) => {
     const result = readRoomInput(req.body);
     if (result.error) return res.status(400).json({ message: result.error });
 
-    if (result.room.status === "available" && await Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub })) {
-      return res.status(409).json({ message: "Phòng đang có người thuê. Hãy chuyển hoặc xóa hồ sơ trước khi đặt phòng thành còn trống." });
+    const currentRoom = await Room.findOne({ _id: req.params.id, ownerId: req.auth.sub }).select("status");
+    if (!currentRoom) return res.status(404).json({ message: "Không tìm thấy phòng." });
+    if ((currentRoom.status === "reserved") !== (result.room.status === "reserved")) {
+      return res.status(409).json({ message: "Trạng thái chờ hợp đồng chỉ được thay đổi khi đề nghị được chấp nhận, từ chối hoặc hủy." });
+    }
+
+    if (result.room.status === "available") {
+      const [hasTenant, hasContract] = await Promise.all([
+        Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub }),
+        Contract.exists({ roomId: req.params.id, ownerId: req.auth.sub, status: { $in: ["pending_owner", "pending_tenant", "signed"] } }),
+      ]);
+      if (hasTenant || hasContract) {
+        return res.status(409).json({ message: "Phòng đang gắn với người thuê hoặc hợp đồng. Hãy kết thúc hồ sơ/hợp đồng trước khi đặt phòng thành còn trống." });
+      }
     }
 
     const room = await Room.findOneAndUpdate(
@@ -113,9 +161,12 @@ router.delete("/:id", async (req, res, next) => {
       return res.status(400).json({ message: "Mã phòng không hợp lệ." });
     }
 
-    const hasTenant = await Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub });
-    if (hasTenant) {
-      return res.status(409).json({ message: "Phòng đang được gán cho người thuê. Hãy chuyển hoặc xóa hồ sơ người thuê trước." });
+    const [hasTenant, hasContract] = await Promise.all([
+      Tenant.exists({ roomId: req.params.id, ownerId: req.auth.sub }),
+      Contract.exists({ roomId: req.params.id, ownerId: req.auth.sub, status: { $in: ["pending_owner", "pending_tenant", "signed"] } }),
+    ]);
+    if (hasTenant || hasContract) {
+      return res.status(409).json({ message: "Phòng đang được dùng trong hồ sơ người thuê hoặc hợp đồng. Hãy kết thúc hồ sơ trước khi xóa." });
     }
 
     const room = await Room.findOneAndDelete({ _id: req.params.id, ownerId: req.auth.sub });
