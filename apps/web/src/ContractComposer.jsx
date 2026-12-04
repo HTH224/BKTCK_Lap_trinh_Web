@@ -14,7 +14,7 @@ function money(value) {
 export default function ContractComposer({ room, contract, role = "tenant", user, onClose, onSubmit, saving }) {
   const [error, setError] = useState("");
   const [form, setForm] = useState({
-    propertyAddress: contract?.propertyAddress || "",
+    propertyAddress: contract?.propertyAddress || room?.propertyAddress || "",
     monthlyRent: String(contract?.terms?.monthlyRent ?? room?.monthlyRent ?? ""),
     depositMonths: String(contract?.terms?.depositMonths ?? 1),
     durationMonths: String(contract?.terms?.durationMonths ?? 12),
@@ -47,7 +47,6 @@ export default function ContractComposer({ room, contract, role = "tenant", user
     setError("");
     try {
       const payload = {
-        propertyAddress: form.propertyAddress.trim(),
         terms: {
           monthlyRent: Number(form.monthlyRent),
           depositMonths: Number(form.depositMonths),
@@ -98,13 +97,10 @@ export default function ContractComposer({ room, contract, role = "tenant", user
             <div><span>BÊN THUÊ</span><strong>{renterName}</strong><small>{renterEmail}</small></div>
           </div>
 
-          <div className="contract-room-summary"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>PHÒNG ĐANG THỎA THUẬN</small><strong>Phòng {roomLabel}</strong></div><b>{room?.area ?? contract?.roomSnapshot?.area ?? "—"} m²</b></div>
+          <div className="contract-room-summary"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>PHÒNG ĐANG THỎA THUẬN</small><strong>Phòng {roomLabel}</strong><span className="contract-room-address">{form.propertyAddress || "Chủ trọ chưa cập nhật địa chỉ"}</span></div><b>{room?.area ?? contract?.roomSnapshot?.area ?? "—"} m²</b></div>
 
-          <div className="contract-form-section"><span className="contract-section-number">01</span><div className="contract-section-title"><strong>Địa chỉ và thông tin liên hệ</strong><small>Thông tin dùng trong bản dự thảo</small></div></div>
+          <div className="contract-form-section"><span className="contract-section-number">01</span><div className="contract-section-title"><strong>Thông tin liên hệ hai bên</strong><small>Địa chỉ nhà trọ do chủ trọ quản lý</small></div></div>
           <div className="form-grid">
-            <label className="field-wide">Địa chỉ nhà trọ
-              <input name="propertyAddress" value={form.propertyAddress} onChange={change} minLength={5} maxLength={250} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" required />
-            </label>
             <label>Số điện thoại {role === "owner" ? "chủ trọ" : "người thuê"}
               <input name="phone" type="tel" value={form.phone} onChange={change} minLength={8} maxLength={20} placeholder="09xx xxx xxx" required />
             </label>

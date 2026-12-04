@@ -143,9 +143,10 @@ export default function TenantPortal() {
               {rooms.map((room) => <article className="rental-room-card" key={room._id}>
                 <RoomPhoto room={room} />
                 <div className="rental-room-info"><div className="rental-room-title"><div><span>PHÒNG {room.roomNumber}</span><h3>{room.area} m² · Tầng {room.floor}</h3></div><span className="rental-available"><i /> Còn trống</span></div>
+                  <div className={room.propertyAddress ? "rental-room-address" : "rental-room-address missing"}><Icon name="building" size={14} /><span>{room.propertyAddress || "Chủ trọ chưa cập nhật địa chỉ. Cần bổ sung trước khi gửi đề nghị thuê."}</span></div>
                   <p>{room.description || room.note || "Không gian gọn gàng, phù hợp cho nhu cầu sinh hoạt hằng ngày."}</p>
                   {room.amenities?.length > 0 && <div className="rental-amenities">{room.amenities.map((item) => <span key={item}>{item}</span>)}</div>}
-                  <div className="rental-room-bottom"><div><small>GIÁ THUÊ / THÁNG</small><strong>{money(room.monthlyRent)}</strong></div><button className="button-primary" type="button" onClick={() => setSelectedRoom(room)}>Chọn phòng <Icon name="arrow" size={15} /></button></div>
+                  <div className="rental-room-bottom"><div><small>GIÁ THUÊ / THÁNG</small><strong>{money(room.monthlyRent)}</strong></div><button className="button-primary" type="button" onClick={() => setSelectedRoom(room)} disabled={!room.propertyAddress}>Chọn phòng <Icon name="arrow" size={15} /></button></div>
                 </div>
                 {room.imageSource && <a className="rental-image-source" href={room.imageSource} target="_blank" rel="noreferrer">Nguồn ảnh</a>}
               </article>)}

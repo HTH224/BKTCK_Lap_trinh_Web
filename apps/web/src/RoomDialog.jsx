@@ -12,6 +12,7 @@ const emptyRoom = {
   imageUrl: "",
   imageSource: "",
   amenities: "",
+  propertyAddress: "",
 };
 
 export default function RoomDialog({ room, onClose, onSave, saving }) {
@@ -32,6 +33,7 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
         imageUrl: room.imageUrl || "",
         imageSource: room.imageSource || "",
         amenities: Array.isArray(room.amenities) ? room.amenities.join(", ") : "",
+        propertyAddress: room.propertyAddress || "",
       });
     }
   }, [room]);
@@ -55,6 +57,7 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
         imageUrl: form.imageUrl.trim(),
         imageSource: form.imageSource.trim(),
         amenities: form.amenities.split(",").map((item) => item.trim()).filter(Boolean),
+        propertyAddress: form.propertyAddress.trim(),
       });
     } catch (saveError) {
       setError(saveError.message);
@@ -101,6 +104,10 @@ export default function RoomDialog({ room, onClose, onSave, saving }) {
             </label>
             <label className="field-wide">Mô tả phòng <span className="optional-label">Không bắt buộc</span>
               <textarea name="description" value={form.description} onChange={updateField} maxLength={500} rows={3} placeholder="Mô tả ánh sáng, nội thất và điểm nổi bật của phòng…" />
+            </label>
+            <label className="field-wide">Địa chỉ phòng <span className="optional-label">Người thuê sẽ thấy</span>
+              <input name="propertyAddress" value={form.propertyAddress} onChange={updateField} maxLength={250} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố" />
+              <small className="field-hint">Nhập địa chỉ thật của phòng. Người thuê xem được trước khi gửi đề nghị thuê.</small>
             </label>
             <label className="field-wide">Tiện nghi <span className="optional-label">Ngăn cách bằng dấu phẩy</span>
               <input name="amenities" value={form.amenities} onChange={updateField} placeholder="Wi-Fi, máy lạnh, chỗ để xe" />

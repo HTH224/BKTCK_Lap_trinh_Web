@@ -96,7 +96,7 @@ function historyItem(req, action, contract, note = "") {
     actorRole: actorRole(req),
     action,
     note,
-    terms: contract.terms,
+    terms: contract.terms?.toObject ? contract.terms.toObject() : contract.terms,
     propertyAddress: contract.propertyAddress,
     createdAt: new Date(),
   };
@@ -152,10 +152,8 @@ router.post("/", async (req, res, next) => {
 
     const partyResult = readPartyInput(req.body.tenant, {}, true);
     if (partyResult.error) return res.status(400).json({ message: partyResult.error });
-    const propertyAddress = String(req.body.propertyAddress || "").trim();
-    if (propertyAddress.length < 5 || propertyAddress.length > 250) {
-      return res.status(400).json({ message: "Địa chỉ nhà trọ cần có từ 5 đến 250 ký tự." });
-    }
+    const propertyAddress = String(room.propertyAddress || "").trim();
+    if (propertyAddress.length < 5) return res.status(409).json({ message: "Chủ trọ chưa cập nhật địa chỉ cho phòng này. Hãy báo chủ trọ bổ sung trong phần Quản lý phòng." });
     const termsResult = readTerms(req.body.terms, {
       monthlyRent: room.monthlyRent,
       startDate: new Date().toISOString().slice(0, 10),
@@ -294,12 +292,7 @@ router.post("/:id/counter", async (req, res, next) => {
 
     const termsResult = readTerms(req.body.terms, contract.terms.toObject());
     if (termsResult.error) return res.status(400).json({ message: termsResult.error });
-    const propertyAddress = String(req.body.propertyAddress ?? contract.propertyAddress).trim();
-    if (propertyAddress.length < 5 || propertyAddress.length > 250) {
-      return res.status(400).json({ message: "Địa chỉ nhà trọ cần có từ 5 đến 250 ký tự." });
-    }
     contract.terms = termsResult.terms;
-    contract.propertyAddress = propertyAddress;
     if (role === "owner") {
       const ownerPhone = String(req.body.ownerPhone ?? contract.owner.phone).trim();
       const ownerAddress = String(req.body.ownerAddress ?? contract.owner.address).trim();

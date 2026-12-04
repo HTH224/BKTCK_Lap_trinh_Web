@@ -283,7 +283,7 @@ export default function RoomDashboard() {
                     <tr><td colSpan="6"><div className="empty-state"><span className="empty-icon"><Icon name={search ? "search" : "rooms"} size={22} /></span><strong>{search || filter !== "all" ? "Không tìm thấy phòng phù hợp" : "Chưa có phòng nào"}</strong><p>{search || filter !== "all" ? "Thử đổi từ khóa hoặc bộ lọc." : "Thêm phòng đầu tiên để bắt đầu quản lý."}</p>{!search && filter === "all" && <button className="button-primary" type="button" onClick={openNewRoom}><Icon name="plus" size={16} /> Thêm phòng đầu tiên</button>}</div></td></tr>
                   ) : filteredRooms.map((room) => (
                     <tr key={room._id}>
-                      <td><div className="room-name"><span className="room-mini-icon"><Icon name="rooms" size={16} /></span><span><strong>Phòng {room.roomNumber}</strong><small>{room.note || "Chưa có ghi chú"}</small></span></div></td>
+                      <td><div className="room-name"><span className="room-mini-icon"><Icon name="rooms" size={16} /></span><span><strong>Phòng {room.roomNumber}</strong><small>{room.propertyAddress || "Chưa cập nhật địa chỉ"}</small><small>{room.note || "Chưa có ghi chú"}</small></span></div></td>
                       <td><span className="table-muted">Tầng {room.floor}</span></td>
                       <td><span className="table-muted">{room.area} m²</span></td>
                       <td><strong className="rent-value">{formatMoney(room.monthlyRent)}</strong></td>

@@ -464,6 +464,10 @@ button.nav-item { width: 100%; border: 0; background: transparent; text-align: l
 .rental-available { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 5px 7px; border: 1px solid #d7edde; border-radius: 999px; background: #f3fbf6; color: #43875c; font-size: 8px; font-weight: 700; }
 .rental-available i, .contract-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .rental-room-info > p { min-height: 34px; margin: 10px 0; color: #8592a3; font-size: 9px; line-height: 1.6; }
+.rental-room-address { display: flex; align-items: flex-start; gap: 7px; padding: 8px 9px; margin-top: 10px; border: 1px solid #e4ebf4; border-radius: 7px; background: #f8faff; color: #60738f; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.rental-room-address svg { flex: 0 0 auto; margin-top: 1px; color: #7189bb; }
+.rental-room-address.missing { border-color: #f0e4d1; background: #fffaf2; color: #9b7951; }
+.rental-room-address.missing svg { color: #b08a55; }
 .rental-amenities { display: flex; flex-wrap: wrap; gap: 5px; min-height: 23px; }
 .rental-amenities span { padding: 4px 7px; border-radius: 5px; background: #f4f6fa; color: #687990; font-size: 8px; }
 .rental-room-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; padding-top: 12px; margin-top: 12px; border-top: 1px solid #eef0f4; }
@@ -588,6 +592,7 @@ button.nav-item { width: 100%; border: 0; background: transparent; text-align: l
 .contract-room-summary > div { display: grid; gap: 4px; }
 .contract-room-summary small { color: #8a97aa; font-size: 7px; font-weight: 800; letter-spacing: .55px; }
 .contract-room-summary strong { color: #3b506a; font-size: 10px; }
+.contract-room-address { max-width: 590px; color: #74839a; font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
 .contract-room-summary > b { margin-left: auto; color: #71829a; font-size: 9px; }
 .contract-form-section { display: flex; align-items: center; gap: 9px; padding-top: 5px; border-top: 1px solid #edf0f4; }
 .contract-section-number { display: grid; width: 25px; height: 25px; flex: 0 0 auto; place-items: center; border-radius: 7px; background: #f0f4fc; color: #6480bb; font-size: 8px; font-weight: 800; }

@@ -28,6 +28,7 @@ function readRoomInput(body) {
   const description = String(body.description || "").trim();
   const imageUrl = String(body.imageUrl || "").trim();
   const imageSource = String(body.imageSource || "").trim();
+  const propertyAddress = String(body.propertyAddress || "").trim();
   const amenities = Array.isArray(body.amenities)
     ? body.amenities.map((item) => String(item).trim()).filter(Boolean).slice(0, 12)
     : String(body.amenities || "").split(",").map((item) => item.trim()).filter(Boolean).slice(0, 12);
@@ -53,13 +54,16 @@ function readRoomInput(body) {
   if (description.length > 500) {
     return { error: "Mô tả không được dài quá 500 ký tự." };
   }
+  if (propertyAddress.length > 250) {
+    return { error: "Địa chỉ nhà trọ không được dài quá 250 ký tự." };
+  }
   for (const [label, value] of [["Ảnh phòng", imageUrl], ["Nguồn ảnh", imageSource]]) {
     if (value && (!/^https?:\/\//i.test(value) || value.length > 1000)) {
       return { error: `${label} cần là đường dẫn http hoặc https hợp lệ.` };
     }
   }
 
-  return { room: { roomNumber, floor, area, monthlyRent, status, note, description, imageUrl, imageSource, amenities } };
+  return { room: { roomNumber, floor, area, monthlyRent, status, note, description, imageUrl, imageSource, amenities, propertyAddress } };
 }
 
 function isDuplicateRoom(error) {
@@ -74,7 +78,7 @@ router.get("/available", async (req, res, next) => {
     const owner = await User.findOne({ email: ownerEmail }).select("_id");
     if (!owner) return res.json({ rooms: [] });
     const rooms = await Room.find({ ownerId: owner.id, status: "available" })
-      .select("roomNumber floor area monthlyRent status note description imageUrl imageSource amenities")
+      .select("roomNumber floor area monthlyRent status note description imageUrl imageSource amenities propertyAddress")
       .sort({ roomNumber: 1 });
     return res.json({ rooms });
   } catch (error) {

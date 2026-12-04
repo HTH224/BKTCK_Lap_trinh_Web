@@ -34,6 +34,17 @@ app.use("/api/contracts", contractRoutes);
 
 app.use((err, req, res, next) => {
   console.error("Lỗi xử lý yêu cầu:", err.message);
+  if (err.name === "ValidationError") {
+    const fields = Object.keys(err.errors || {}).map((field) => field.split(".").pop());
+    return res.status(400).json({
+      message: fields.length
+        ? `Thông tin chưa hợp lệ ở mục: ${[...new Set(fields)].join(", ")}. Hãy kiểm tra lại biểu mẫu.`
+        : "Thông tin chưa hợp lệ. Hãy kiểm tra lại biểu mẫu.",
+    });
+  }
+  if (err.name === "CastError") {
+    return res.status(400).json({ message: "Một trong các mã hoặc giá trị đã nhập chưa hợp lệ." });
+  }
   res.status(500).json({ message: "Có lỗi máy chủ. Vui lòng thử lại." });
 });
 

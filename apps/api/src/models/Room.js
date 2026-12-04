@@ -68,6 +68,12 @@ const roomSchema = new mongoose.Schema(
       default: [],
       validate: (items) => items.length <= 12,
     },
+    propertyAddress: {
+      type: String,
+      trim: true,
+      maxlength: 250,
+      default: "",
+    },
   },
   { timestamps: true }
 );
