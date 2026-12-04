@@ -19,7 +19,7 @@
 
 ### Chạy chương trình
 
-Cài Node.js 20 trở lên và bật MongoDB. Trong PowerShell ở thư mục dự án, tạo file cấu hình:
+Cài Node.js 20 trở lên. Trong PowerShell ở thư mục dự án, tạo file cấu hình riêng trên máy:
 
 ```powershell
 Copy-Item .env.example .env
@@ -27,4 +27,6 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Kiểm tra `MONGODB_URI` và đổi `JWT_SECRET` trong `.env`. Mở `http://localhost:5173` trên trình duyệt để sử dụng.
+Mở `.env` và thay `DB_USERNAME` cùng `URL_ENCODED_DB_PASSWORD` trong `MONGODB_URI` bằng tài khoản Database User của MongoDB Atlas. URI mẫu đã chọn cơ sở dữ liệu `quan-ly-nha-tro`; nếu tên đăng nhập hoặc mật khẩu có ký tự đặc biệt như `@`, `:`, `/` hoặc `#`, hãy mã hóa chúng theo URL. Trong Atlas, thêm địa chỉ IP hiện tại tại mục Network Access.
+
+Đổi `JWT_SECRET` thành chuỗi ngẫu nhiên riêng và đặt `OWNER_EMAIL` thành email chủ trọ. File `.env` chứa thông tin đăng nhập, đã được Git bỏ qua và không đưa lên GitHub. Khi API khởi động thành công, cửa sổ chạy dự án sẽ hiện `Đã kết nối MongoDB`. Mở `http://localhost:5173` trên trình duyệt để sử dụng.
