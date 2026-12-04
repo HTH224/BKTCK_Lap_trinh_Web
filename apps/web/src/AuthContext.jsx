@@ -1,6 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useBillingStore } from "./billingStore";
 
 const AuthContext = createContext(null);
+const API_BASE_URL = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
+function apiUrl(path) {
+  if (import.meta.env.PROD && !API_BASE_URL) {
+    throw new Error("Chưa cấu hình địa chỉ API cho website đã triển khai (VITE_API_URL).");
+  }
+  return `${API_BASE_URL}${path}`;
+}
 
 function normalizeUser(user = {}) {
   const email = typeof user.email === "string" ? user.email : "";
@@ -17,7 +26,7 @@ async function sendAuthRequest(path, data, token) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method: data ? "POST" : "GET",
     headers,
     body: data ? JSON.stringify(data) : undefined,
@@ -38,7 +47,7 @@ async function sendApiRequest(path, options, token) {
   if (options.body) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(path, {
+  const response = await fetch(apiUrl(path), {
     method: options.method || "GET",
     headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
@@ -111,6 +120,7 @@ export function AuthProvider({ children }) {
 
   function logout() {
     localStorage.removeItem("nhaTroToken");
+    useBillingStore.getState().clearBills();
     setToken(null);
     setUser(null);
   }

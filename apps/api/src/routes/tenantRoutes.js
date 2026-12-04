@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Room from "../models/Room.js";
 import Tenant from "../models/Tenant.js";
 import Contract from "../models/Contract.js";
+import UtilityBill from "../models/UtilityBill.js";
 import User from "../models/User.js";
 import requireAuth from "../middleware/requireAuth.js";
 import requireOwner from "../middleware/requireOwner.js";
@@ -218,6 +219,9 @@ router.delete("/:id", async (req, res, next) => {
 
     const tenant = await Tenant.findOne({ _id: req.params.id, ownerId: req.auth.sub });
     if (!tenant) return res.status(404).json({ message: "Không tìm thấy hồ sơ người thuê." });
+    if (await UtilityBill.exists({ ownerId: req.auth.sub, tenantId: tenant._id })) {
+      return res.status(409).json({ message: "Người thuê đã có hóa đơn lưu trữ. Hãy giữ hồ sơ người thuê để bảo toàn lịch sử thanh toán." });
+    }
     if (await Contract.exists({
       ownerId: req.auth.sub,
       roomId: tenant.roomId,

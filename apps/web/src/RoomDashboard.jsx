@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
+import { useNavigate } from "react-router-dom";
 import Icon from "./Icon";
 import RoomDialog from "./RoomDialog";
 import TenantManagement from "./TenantManagement";
 import ContractManagement from "./ContractManagement";
+import BillManagement from "./BillManagement";
 
 const statusLabels = {
   available: "Còn trống",
@@ -28,8 +30,11 @@ function formatMoney(value) {
   }).format(value || 0);
 }
 
-export default function RoomDashboard() {
+export default function RoomDashboard({ view = "overview" }) {
   const { user, logout, apiRequest } = useAuth();
+  const navigate = useNavigate();
+  const activeView = view;
+  const setActiveView = (nextView) => navigate(`/owner/${nextView}`);
   const displayName = typeof user?.fullName === "string" && user.fullName.trim()
     ? user.fullName.trim()
     : typeof user?.email === "string" && user.email
@@ -42,7 +47,6 @@ export default function RoomDashboard() {
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const [activeView, setActiveView] = useState("overview");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingRoom, setEditingRoom] = useState(null);
 
@@ -152,7 +156,7 @@ export default function RoomDashboard() {
           <button className={`nav-item ${activeView === "rooms" ? "active" : ""}`} type="button" onClick={() => setActiveView("rooms")} aria-current={activeView === "rooms" ? "page" : undefined}><Icon name="rooms" /><span>Quản lý phòng</span><i>{counts.all}</i></button>
           <button className={`nav-item ${activeView === "tenants" ? "active" : ""}`} type="button" onClick={() => setActiveView("tenants")} aria-current={activeView === "tenants" ? "page" : undefined}><Icon name="people" /><span>Người thuê</span></button>
           <button className={`nav-item ${activeView === "contracts" ? "active" : ""}`} type="button" onClick={() => setActiveView("contracts")} aria-current={activeView === "contracts" ? "page" : undefined}><Icon name="file" /><span>Hợp đồng</span></button>
-          <span className="nav-item nav-disabled"><Icon name="receipt" /><span>Hóa đơn</span><small>Sắp tới</small></span>
+          <button className={`nav-item ${activeView === "bills" ? "active" : ""}`} type="button" onClick={() => setActiveView("bills")} aria-current={activeView === "bills" ? "page" : undefined}><Icon name="receipt" /><span>Hóa đơn</span></button>
         </nav>
 
         <div className="sidebar-spacer" />
@@ -173,12 +177,12 @@ export default function RoomDashboard() {
 
       <main className="dashboard-main" id="tong-quan">
         <header className="topbar">
-          <div className="breadcrumb"><span>Không gian của tôi</span><b>/</b><strong>{activeView === "tenants" ? "Người thuê" : activeView === "rooms" ? "Quản lý phòng" : activeView === "contracts" ? "Hợp đồng" : "Tổng quan"}</strong></div>
+          <div className="breadcrumb"><span>Không gian của tôi</span><b>/</b><strong>{{ tenants: "Người thuê", rooms: "Quản lý phòng", contracts: "Hợp đồng", bills: "Hóa đơn" }[activeView] || "Tổng quan"}</strong></div>
           <div className="topbar-right"><span className="date-label">{today}</span><span className="topbar-divider" /><span className="online-pill"><i /> Đang hoạt động</span></div>
         </header>
 
         <div className="dashboard-content" id="phong-tro">
-          {activeView !== "tenants" && activeView !== "contracts" && <section className="page-heading">
+          {!['tenants', 'contracts', 'bills'].includes(activeView) && <section className="page-heading">
             <div>
               <span className="section-kicker">{activeView === "rooms" ? "QUẢN LÝ TÀI SẢN" : "TỔNG QUAN NHÀ TRỌ"}</span>
               <h1>{activeView === "rooms" ? "Quản lý phòng" : "Tổng quan"}</h1>
@@ -298,6 +302,7 @@ export default function RoomDashboard() {
           </section>}
           {activeView === "tenants" && <TenantManagement rooms={rooms} onOpenRooms={() => setActiveView("rooms")} onRoomsChanged={loadRooms} />}
           {activeView === "contracts" && <ContractManagement />}
+          {activeView === "bills" && <BillManagement />}
           <footer className="dashboard-footer">NhàTrọ.app <span>·</span> Quản lý nhà trọ đơn giản hơn mỗi ngày</footer>
         </div>
       </main>

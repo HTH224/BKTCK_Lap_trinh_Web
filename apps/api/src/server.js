@@ -8,6 +8,7 @@ import authRoutes from "./routes/authRoutes.js";
 import roomRoutes from "./routes/roomRoutes.js";
 import tenantRoutes from "./routes/tenantRoutes.js";
 import contractRoutes from "./routes/contractRoutes.js";
+import billRoutes from "./routes/billRoutes.js";
 
 const currentFile = fileURLToPath(import.meta.url);
 const currentDirectory = path.dirname(currentFile);
@@ -31,6 +32,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/rooms", roomRoutes);
 app.use("/api/tenants", tenantRoutes);
 app.use("/api/contracts", contractRoutes);
+app.use("/api/bills", billRoutes);
 
 app.use((err, req, res, next) => {
   console.error("Lỗi xử lý yêu cầu:", err.message);

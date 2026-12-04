@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import Icon from "./Icon";
 import ContractComposer from "./ContractComposer";
 import ContractDocument from "./ContractDocument";
+import { useBillingStore } from "./billingStore";
 
 function money(value) {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -28,6 +30,19 @@ const contractStatuses = {
   cancelled: { label: "Đã hủy", style: "closed" },
 };
 
+const utilityPaymentLabels = { paid: "Đã thanh toán", unpaid: "Chưa thanh toán", partial: "Còn thiếu" };
+
+function formatBillMonth(value) {
+  if (!value) return "Kỳ hóa đơn";
+  const [year, month] = value.split("-").map(Number);
+  return new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1));
+}
+
+function formatBillDate(value) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+}
+
 function RoomPhoto({ room }) {
   const [failed, setFailed] = useState(false);
   return <div className="rental-room-photo">
@@ -36,8 +51,11 @@ function RoomPhoto({ room }) {
   </div>;
 }
 
-export default function TenantPortal() {
+export default function TenantPortal({ view = "rooms" }) {
   const { user, logout, apiRequest } = useAuth();
+  const navigate = useNavigate();
+  const bills = useBillingStore((state) => state.tenantBills);
+  const setTenantBills = useBillingStore((state) => state.setTenantBills);
   const [tenant, setTenant] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [contracts, setContracts] = useState([]);
@@ -45,7 +63,8 @@ export default function TenantPortal() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [activeTab, setActiveTab] = useState("rooms");
+  const activeTab = view;
+  const setActiveTab = (tab) => navigate(`/tenant/${tab}`);
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [editingContract, setEditingContract] = useState(null);
   const [acceptedIds, setAcceptedIds] = useState({});
@@ -53,18 +72,20 @@ export default function TenantPortal() {
   const loadPortal = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [roomResult, contractResult, tenantResult] = await Promise.allSettled([
+    const [roomResult, contractResult, tenantResult, billResult] = await Promise.allSettled([
       apiRequest("/api/rooms/available"),
       apiRequest("/api/contracts"),
       apiRequest("/api/tenants/me"),
+      apiRequest("/api/bills/my"),
     ]);
     if (roomResult.status === "fulfilled") setRooms(roomResult.value.rooms || []);
     if (contractResult.status === "fulfilled") setContracts(contractResult.value.contracts || []);
     if (tenantResult.status === "fulfilled") setTenant(tenantResult.value.tenant);
-    const failed = [roomResult, contractResult, tenantResult].find((result) => result.status === "rejected");
+    if (billResult.status === "fulfilled") setTenantBills(billResult.value.bills || []);
+    const failed = [roomResult, contractResult, tenantResult, billResult].find((result) => result.status === "rejected");
     if (failed) setError(failed.reason?.message || "Chưa tải được dữ liệu.");
     setLoading(false);
-  }, [apiRequest]);
+  }, [apiRequest, setTenantBills]);
 
   useEffect(() => { loadPortal(); }, [loadPortal]);
 
@@ -117,6 +138,10 @@ export default function TenantPortal() {
 
   const paymentStatus = tenant?.paymentStatus || "unpaid";
   const name = user?.fullName || user?.email || "Người thuê";
+  const portalTitle = activeTab === "rooms" ? "Chọn nơi ở phù hợp" : "Không gian thuê của bạn";
+  const portalDescription = activeTab === "rooms"
+    ? "Xem phòng còn trống, thống nhất điều khoản và theo dõi hồ sơ thuê của bạn."
+    : "Theo dõi phòng, hợp đồng và hóa đơn được chủ trọ chia sẻ với bạn.";
 
   return (
     <main className="tenant-portal">
@@ -126,11 +151,12 @@ export default function TenantPortal() {
       </header>
 
       <section className="tenant-portal-content">
-        <div className="tenant-portal-heading"><span className="section-kicker">KHÔNG GIAN NGƯỜI THUÊ</span><h1>Chọn nơi ở phù hợp</h1><p>Xem phòng còn trống, thống nhất điều khoản và theo dõi hồ sơ thuê của bạn.</p></div>
+        <div className="tenant-portal-heading"><span className="section-kicker">KHÔNG GIAN NGƯỜI THUÊ</span><h1>{portalTitle}</h1><p>{portalDescription}</p></div>
         <nav className="tenant-portal-tabs" aria-label="Các mục người thuê">
-          <button className={activeTab === "rooms" ? "selected" : ""} type="button" onClick={() => setActiveTab("rooms")}><Icon name="rooms" size={16} /> Phòng đang trống <span>{rooms.length}</span></button>
-          <button className={activeTab === "contracts" ? "selected" : ""} type="button" onClick={() => setActiveTab("contracts")}><Icon name="file" size={16} /> Hợp đồng <span>{contracts.length}</span></button>
-          <button className={activeTab === "profile" ? "selected" : ""} type="button" onClick={() => setActiveTab("profile")}><Icon name="people" size={16} /> Hồ sơ thuê</button>
+          <button className={activeTab === "rooms" ? "selected" : ""} type="button" onClick={() => setActiveTab("rooms")} aria-current={activeTab === "rooms" ? "page" : undefined}><Icon name="rooms" size={16} /> Phòng đang trống <span>{rooms.length}</span></button>
+          <button className={activeTab === "contracts" ? "selected" : ""} type="button" onClick={() => setActiveTab("contracts")} aria-current={activeTab === "contracts" ? "page" : undefined}><Icon name="file" size={16} /> Hợp đồng <span>{contracts.length}</span></button>
+          <button className={activeTab === "bills" ? "selected" : ""} type="button" onClick={() => setActiveTab("bills")} aria-current={activeTab === "bills" ? "page" : undefined}><Icon name="receipt" size={16} /> Hóa đơn <span>{bills.length}</span></button>
+          <button className={activeTab === "profile" ? "selected" : ""} type="button" onClick={() => setActiveTab("profile")} aria-current={activeTab === "profile" ? "page" : undefined}><Icon name="people" size={16} /> Hồ sơ thuê</button>
         </nav>
 
         {error && <div className="notice error-notice tenant-portal-notice"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Đóng thông báo"><Icon name="close" size={16} /></button></div>}
@@ -173,6 +199,24 @@ export default function TenantPortal() {
               })}
             </div>}
             <div className="contract-legal-note"><strong>Lưu ý:</strong> Đây là mẫu tham khảo cho đồ án; trước giao dịch thực tế, hai bên cần kiểm tra giấy tờ và nội dung hợp đồng.</div>
+          </section>}
+
+          {activeTab === "bills" && <section className="tenant-bills-section">
+            <div className="rental-catalog-heading"><div><span className="section-kicker">ĐIỆN, NƯỚC VÀ DỊCH VỤ</span><h2>Hóa đơn của bạn</h2><p>Thông tin được chủ trọ lập và quản lý. Bạn có thể xem số sử dụng, khoản đã thu và số tiền còn lại.</p></div><button className="button-secondary" type="button" onClick={loadPortal}><Icon name="arrow" size={15} /> Làm mới</button></div>
+            {bills.length === 0 ? <div className="tenant-empty-card"><span className="tenant-state-icon"><Icon name="receipt" size={22} /></span><strong>Chưa có hóa đơn điện nước</strong><p>Khi chủ trọ lập hóa đơn cho phòng của bạn, hóa đơn sẽ xuất hiện tại đây.</p><button className="button-secondary" type="button" onClick={loadPortal}>Kiểm tra hóa đơn</button></div> : <div className="tenant-bill-list">
+              {bills.map((bill) => <article className="tenant-bill-card" key={bill._id}>
+                <header className="tenant-bill-header"><div><span className="section-kicker">{bill.invoiceNumber}</span><h3>{formatBillMonth(bill.billingMonth)}</h3><p>Phòng {bill.room?.roomNumber || tenant?.room?.roomNumber || "—"} · Hạn thanh toán {formatBillDate(bill.dueDate)}</p></div><span className={`bill-status bill-status-${bill.paymentStatus}`}><i />{utilityPaymentLabels[bill.paymentStatus] || "Chưa thanh toán"}</span></header>
+                <div className="tenant-bill-lines">
+                  <div><span>Điện · {bill.electricityUsage} kWh × {money(bill.electricityUnitPrice)}</span><strong>{money(bill.electricityUsage * bill.electricityUnitPrice)}</strong></div>
+                  <div><span>Nước · {bill.waterUsage} m³ × {money(bill.waterUnitPrice)}</span><strong>{money(bill.waterUsage * bill.waterUnitPrice)}</strong></div>
+                  <div><span>Internet</span><strong>{money(bill.internetAmount)}</strong></div>
+                  {bill.otherAmount > 0 && <div><span>{bill.otherDescription || "Khoản thu khác"}</span><strong>{money(bill.otherAmount)}</strong></div>}
+                </div>
+                {bill.note && <p className="tenant-bill-note"><Icon name="file" size={14} />{bill.note}</p>}
+                <footer className="tenant-bill-total"><div><span>Tổng hóa đơn</span><strong>{money(bill.totalAmount)}</strong></div><div><span>Đã thanh toán</span><strong>{money(bill.amountPaid)}</strong></div><div className={bill.amountDue > 0 ? "bill-remaining" : "bill-settled"}><span>{bill.amountDue > 0 ? "Còn phải thanh toán" : "Trạng thái"}</span><strong>{bill.amountDue > 0 ? money(bill.amountDue) : "Đã hoàn tất"}</strong></div></footer>
+              </article>)}
+            </div>}
+            <p className="tenant-readonly-note"><Icon name="lock" size={14} /> Chỉ chủ trọ có quyền lập hóa đơn và cập nhật tiền đã thu.</p>
           </section>}
 
           {activeTab === "profile" && (tenant ? <div className="tenant-info-grid">
