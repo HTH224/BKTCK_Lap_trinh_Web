@@ -11,6 +11,13 @@ function money(value) {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(Number(value) || 0);
 }
 
+function initialTenantName(contract, user) {
+  const name = String(contract?.tenant?.fullName || user?.fullName || "").trim();
+  const email = String(contract?.tenant?.email || user?.email || "").trim();
+  const emailAlias = email.split("@")[0] || "";
+  return name && name.toLocaleLowerCase("vi") !== emailAlias.toLocaleLowerCase("vi") ? name : "";
+}
+
 export default function ContractComposer({ room, contract, role = "tenant", user, onClose, onSubmit, saving }) {
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -25,6 +32,7 @@ export default function ContractComposer({ room, contract, role = "tenant", user
     waterPrice: String(contract?.terms?.waterPrice ?? 15000),
     internetPrice: String(contract?.terms?.internetPrice ?? 100000),
     additionalTerms: contract?.terms?.additionalTerms || "",
+    fullName: role === "tenant" ? initialTenantName(contract, user) : "",
     phone: role === "owner" ? contract?.owner?.phone || "" : contract?.tenant?.phone || "",
     identityNumber: contract?.tenant?.identityNumber || "",
     address: role === "owner" ? contract?.owner?.address || "" : contract?.tenant?.address || "",
@@ -64,7 +72,7 @@ export default function ContractComposer({ room, contract, role = "tenant", user
         payload.ownerPhone = form.phone.trim();
         payload.ownerAddress = form.address.trim();
       }
-      else payload.tenant = { phone: form.phone.trim(), identityNumber: form.identityNumber.trim(), address: form.address.trim() };
+      else payload.tenant = { fullName: form.fullName.trim(), phone: form.phone.trim(), identityNumber: form.identityNumber.trim(), address: form.address.trim() };
       await onSubmit(payload);
     } catch (submitError) {
       setError(submitError.message);
@@ -73,7 +81,7 @@ export default function ContractComposer({ room, contract, role = "tenant", user
 
   const depositAmount = (Number(form.monthlyRent) || 0) * (Number(form.depositMonths) || 0);
   const roomLabel = room?.roomNumber || contract?.roomSnapshot?.roomNumber || "—";
-  const renterName = contract?.tenant?.fullName || user?.fullName || "Người thuê";
+  const renterName = role === "tenant" ? form.fullName || "Chưa nhập họ tên" : contract?.tenant?.fullName || "Người thuê";
   const renterEmail = contract?.tenant?.email || user?.email || "";
   const landlordName = contract?.owner?.fullName || "Chủ trọ";
   const landlordEmail = contract?.owner?.email || "";
@@ -101,6 +109,10 @@ export default function ContractComposer({ room, contract, role = "tenant", user
 
           <div className="contract-form-section"><span className="contract-section-number">01</span><div className="contract-section-title"><strong>Thông tin liên hệ hai bên</strong><small>Địa chỉ nhà trọ do chủ trọ quản lý</small></div></div>
           <div className="form-grid">
+            {role === "tenant" && <label className="field-wide">Họ và tên ghi trên hợp đồng
+              <input name="fullName" value={form.fullName} onChange={change} minLength={2} maxLength={80} placeholder="Nhập họ tên theo giấy tờ" required />
+              <small className="field-hint">Kiểm tra đúng họ tên trước khi gửi hoặc xác nhận thỏa thuận.</small>
+            </label>}
             <label>Số điện thoại {role === "owner" ? "chủ trọ" : "người thuê"}
               <input name="phone" type="tel" value={form.phone} onChange={change} minLength={8} maxLength={20} placeholder="09xx xxx xxx" required />
             </label>

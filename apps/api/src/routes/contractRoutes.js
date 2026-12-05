@@ -79,15 +79,19 @@ function readTerms(raw = {}, fallback = {}) {
 }
 
 function readPartyInput(raw = {}, current = {}, requireAddress = false) {
+  const fullName = String(raw.fullName ?? current.fullName ?? "").normalize("NFC").trim();
   const phone = String(raw.phone ?? current.phone ?? "").trim();
   const identityNumber = String(raw.identityNumber ?? current.identityNumber ?? "").trim();
   const address = String(raw.address ?? current.address ?? "").trim();
+  if (fullName.length < 2 || fullName.length > 80) {
+    return { error: "Họ và tên ghi trên hợp đồng cần có từ 2 đến 80 ký tự." };
+  }
   if (!/^[0-9+().\-\s]{8,20}$/.test(phone) || phone.replace(/\D/g, "").length < 8) {
     return { error: "Số điện thoại liên hệ cần có từ 8 đến 20 ký tự hợp lệ." };
   }
   if (identityNumber.length > 30 || address.length > 250) return { error: "Thông tin giấy tờ hoặc địa chỉ vượt quá độ dài cho phép." };
   if (requireAddress && address.length < 5) return { error: "Địa chỉ thường trú cần có ít nhất 5 ký tự để ghi vào hợp đồng." };
-  return { party: { phone, identityNumber, address } };
+  return { party: { fullName, phone, identityNumber, address } };
 }
 
 function historyItem(req, action, contract, note = "") {
@@ -199,7 +203,10 @@ router.post("/", async (req, res, next) => {
       return res.status(409).json({ message: "Phòng đang có hợp đồng còn thời hạn. Chủ trọ cần kiểm tra hồ sơ trước khi nhận đề nghị mới." });
     }
 
-    const partyResult = readPartyInput(req.body.tenant, {}, true);
+    const partyResult = readPartyInput({
+      ...(req.body.tenant || {}),
+      fullName: req.body.tenant?.fullName ?? tenantFullName,
+    }, {}, true);
     if (partyResult.error) return res.status(400).json({ message: partyResult.error });
     const propertyAddress = String(room.propertyAddress || "").trim();
     if (propertyAddress.length < 5) return res.status(409).json({ message: "Chủ trọ chưa cập nhật địa chỉ cho phòng này. Hãy báo chủ trọ bổ sung trong phần Quản lý phòng." });
@@ -229,7 +236,7 @@ router.post("/", async (req, res, next) => {
       roomId: reservation.id,
       roomSnapshot: { roomNumber: reservation.roomNumber, floor: reservation.floor, area: reservation.area },
       owner: { fullName: ownerFullName, email: ownerUser.email },
-      tenant: { fullName: tenantFullName, email: tenantUser.email, ...partyResult.party },
+      tenant: { email: tenantUser.email, ...partyResult.party },
       propertyAddress,
       terms: termsResult.terms,
       status: "pending_owner",
@@ -366,6 +373,7 @@ router.post("/:id/counter", async (req, res, next) => {
     } else {
       const partyResult = readPartyInput(req.body.tenant, contract.tenant.toObject(), true);
       if (partyResult.error) return res.status(400).json({ message: partyResult.error });
+      contract.tenant.fullName = partyResult.party.fullName;
       contract.tenant.phone = partyResult.party.phone;
       contract.tenant.identityNumber = partyResult.party.identityNumber;
       contract.tenant.address = partyResult.party.address;
