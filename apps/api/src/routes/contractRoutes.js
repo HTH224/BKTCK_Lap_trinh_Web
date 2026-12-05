@@ -102,12 +102,56 @@ function historyItem(req, action, contract, note = "") {
   };
 }
 
+function usableName(value) {
+  const name = typeof value === "string" ? value.normalize("NFC").trim() : "";
+  return name.length >= 2 && name.length <= 80 ? name : "";
+}
+
+function resolvePartyName(currentName, account, email, fallback) {
+  const emailAddress = String(email || account?.email || "").trim();
+  const candidates = [
+    currentName,
+    account?.fullName,
+    account?.name,
+    emailAddress.split("@")[0]?.replace(/[._+-]+/g, " "),
+  ];
+  return candidates.map(usableName).find(Boolean) || fallback;
+}
+
+async function readAccountForContract(id) {
+  if (!mongoose.isValidObjectId(id)) return null;
+  return User.collection.findOne(
+    { _id: new mongoose.Types.ObjectId(String(id)) },
+    { projection: { fullName: 1, name: 1, email: 1 } }
+  );
+}
+
+async function repairContractPartyNames(contract) {
+  if (!contract) return contract;
+  const ownerName = usableName(contract.owner?.fullName);
+  const tenantName = usableName(contract.tenant?.fullName);
+  if (ownerName && tenantName) return contract;
+
+  const [ownerAccount, tenantAccount] = await Promise.all([
+    ownerName ? null : readAccountForContract(contract.ownerId),
+    tenantName ? null : readAccountForContract(contract.tenantId),
+  ]);
+  const resolvedOwnerName = ownerName || resolvePartyName("", ownerAccount, contract.owner?.email, "Chủ trọ");
+  const resolvedTenantName = tenantName || resolvePartyName("", tenantAccount, contract.tenant?.email, "Người thuê");
+
+  if (contract.owner) contract.owner.fullName = resolvedOwnerName;
+  else contract.owner = { fullName: resolvedOwnerName, email: ownerAccount?.email || "" };
+  if (contract.tenant) contract.tenant.fullName = resolvedTenantName;
+  else contract.tenant = { fullName: resolvedTenantName, email: tenantAccount?.email || "" };
+  return contract;
+}
+
 async function findVisibleContract(req, id) {
   if (!mongoose.isValidObjectId(id)) return null;
   const query = actorRole(req) === "owner"
     ? { _id: id, ownerId: req.auth.sub }
     : { _id: id, tenantId: req.auth.sub };
-  return Contract.findOne(query);
+  return repairContractPartyNames(await Contract.findOne(query));
 }
 
 async function releaseReservation(contract) {
@@ -126,6 +170,7 @@ router.get("/", async (req, res, next) => {
       ? { ownerId: req.auth.sub }
       : { tenantId: req.auth.sub };
     const contracts = await Contract.find(query).sort({ updatedAt: -1 });
+    await Promise.all(contracts.map(repairContractPartyNames));
     return res.json({ contracts });
   } catch (error) {
     return next(error);
@@ -138,13 +183,17 @@ router.post("/", async (req, res, next) => {
     if (!databaseReady(res)) return;
     if (actorRole(req) !== "tenant") return res.status(403).json({ message: "Chỉ tài khoản người thuê mới có thể gửi đề nghị thuê phòng." });
 
-    const tenantUser = await User.findById(req.auth.sub).select("fullName email");
+    const tenantUser = await readAccountForContract(req.auth.sub);
     const ownerEmail = String(process.env.OWNER_EMAIL || "").trim().toLowerCase();
-    const ownerUser = ownerEmail ? await User.findOne({ email: ownerEmail }).select("fullName email") : null;
+    const ownerUser = ownerEmail
+      ? await User.collection.findOne({ email: ownerEmail }, { projection: { fullName: 1, name: 1, email: 1 } })
+      : null;
     if (!tenantUser || !ownerUser) return res.status(503).json({ message: "Chưa tìm thấy tài khoản chủ trọ được cấu hình." });
+    const tenantFullName = resolvePartyName("", tenantUser, tenantUser.email, "Người thuê");
+    const ownerFullName = resolvePartyName("", ownerUser, ownerUser.email, "Chủ trọ");
 
     if (!mongoose.isValidObjectId(req.body.roomId)) return res.status(400).json({ message: "Mã phòng không hợp lệ." });
-    const room = await Room.findOne({ _id: req.body.roomId, ownerId: ownerUser.id, status: "available" });
+    const room = await Room.findOne({ _id: req.body.roomId, ownerId: ownerUser._id, status: "available" });
     if (!room) return res.status(409).json({ message: "Phòng này vừa được chọn hoặc không còn trống. Hãy tải lại danh sách phòng." });
     if (await Contract.exists({ roomId: room.id, status: "signed", "terms.endDate": { $gte: new Date() } })) {
       return res.status(409).json({ message: "Phòng đang có hợp đồng còn thời hạn. Chủ trọ cần kiểm tra hồ sơ trước khi nhận đề nghị mới." });
@@ -160,14 +209,14 @@ router.post("/", async (req, res, next) => {
     });
     if (termsResult.error) return res.status(400).json({ message: termsResult.error });
 
-    const existingTenant = await Tenant.exists({ ownerId: ownerUser.id, email: tenantUser.email });
+    const existingTenant = await Tenant.exists({ ownerId: ownerUser._id, email: tenantUser.email });
     if (existingTenant) return res.status(409).json({ message: "Email này đã có hồ sơ người thuê. Chủ trọ cần kết thúc hồ sơ hiện tại trước khi tạo hợp đồng mới." });
 
-    const activeForTenant = await Contract.exists({ tenantId: tenantUser.id, status: { $in: activeStatuses } });
+    const activeForTenant = await Contract.exists({ tenantId: tenantUser._id, status: { $in: activeStatuses } });
     if (activeForTenant) return res.status(409).json({ message: "Bạn đang có một đề nghị thuê phòng chờ xử lý. Hãy hoàn tất hoặc hủy đề nghị đó trước." });
 
     const reservation = await Room.findOneAndUpdate(
-      { _id: room.id, ownerId: ownerUser.id, status: "available" },
+      { _id: room.id, ownerId: ownerUser._id, status: "available" },
       { $set: { status: "reserved" } },
       { new: true }
     );
@@ -175,12 +224,12 @@ router.post("/", async (req, res, next) => {
     reservedRoomId = reservation.id;
 
     const contract = await Contract.create({
-      ownerId: ownerUser.id,
-      tenantId: tenantUser.id,
+      ownerId: ownerUser._id,
+      tenantId: tenantUser._id,
       roomId: reservation.id,
       roomSnapshot: { roomNumber: reservation.roomNumber, floor: reservation.floor, area: reservation.area },
-      owner: { fullName: ownerUser.fullName, email: ownerUser.email },
-      tenant: { fullName: tenantUser.fullName, email: tenantUser.email, ...partyResult.party },
+      owner: { fullName: ownerFullName, email: ownerUser.email },
+      tenant: { fullName: tenantFullName, email: tenantUser.email, ...partyResult.party },
       propertyAddress,
       terms: termsResult.terms,
       status: "pending_owner",
@@ -233,8 +282,14 @@ router.post("/:id/accept", async (req, res, next) => {
     const now = new Date();
     const signed = await Contract.findOneAndUpdate(
       { _id: contract.id, tenantId: req.auth.sub, status: "pending_tenant", ownerAcceptedAt: { $ne: null } },
-      { $set: { status: "signed", tenantAcceptedAt: now, signedAt: now } },
-      { new: true }
+      { $set: {
+        status: "signed",
+        tenantAcceptedAt: now,
+        signedAt: now,
+        "owner.fullName": resolvePartyName(contract.owner?.fullName, null, contract.owner?.email, "Chủ trọ"),
+        "tenant.fullName": resolvePartyName(contract.tenant?.fullName, null, contract.tenant?.email, "Người thuê"),
+      } },
+      { new: true, runValidators: true }
     );
     if (!signed) return res.status(409).json({ message: "Hợp đồng vừa thay đổi. Hãy tải lại trước khi xác nhận." });
     signedContractId = signed.id;
