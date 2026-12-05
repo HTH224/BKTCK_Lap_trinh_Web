@@ -57,7 +57,11 @@ export default function ContractManagement() {
         cancel: "Đã hủy đề nghị thuê.",
         counter: "Đã gửi điều khoản điều chỉnh cho người thuê.",
       };
-      setNotice(messages[name] || "Đã cập nhật hợp đồng.");
+      setNotice(contract.renewalOf && name === "accept"
+        ? "Đã duyệt yêu cầu gia hạn. Đang chờ người thuê xác nhận điều khoản mới."
+        : contract.renewalOf && name === "reject"
+          ? "Đã từ chối yêu cầu gia hạn. Hợp đồng hiện tại vẫn được giữ nguyên."
+          : messages[name] || "Đã cập nhật hợp đồng.");
       setEditingContract(null);
     } catch (actionError) {
       setError(actionError.message);
@@ -85,14 +89,16 @@ export default function ContractManagement() {
       ) : <div className="contract-list">
         {contracts.map((contract) => {
           const state = statusInfo[contract.status] || statusInfo.pending_owner;
+          const isRenewal = Boolean(contract.renewalOf);
           return <article className="contract-card" key={contract._id}>
-            <header className="contract-card-head"><div className="contract-card-room"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>PHÒNG {contract.roomSnapshot?.roomNumber || "—"}</small><strong>{contract.tenant?.fullName || "Người thuê"}</strong><span>{contract.tenant?.email}</span></div></div><div className="contract-card-state"><span className={`contract-status contract-status-${state.style}`}><i />{state.label}</span><small>Cập nhật {date(contract.updatedAt)}</small></div></header>
+            <header className="contract-card-head"><div className="contract-card-room"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>{isRenewal ? "YÊU CẦU GIA HẠN" : `PHÒNG ${contract.roomSnapshot?.roomNumber || "—"}`}</small><strong>{contract.tenant?.fullName || "Người thuê"}</strong><span>{contract.tenant?.email}</span></div></div><div className="contract-card-state"><span className={`contract-status contract-status-${state.style}`}><i />{state.label}</span><small>Cập nhật {date(contract.updatedAt)}</small></div></header>
+            {isRenewal && <div className="renewal-request-highlight"><Icon name="bell" size={15} /><span>Người thuê đề nghị gia hạn hợp đồng hiện tại cho phòng {contract.roomSnapshot?.roomNumber || "—"}. Hãy xem lại ngày bắt đầu, thời hạn và giá thuê mới.</span></div>}
             <div className="contract-card-summary"><div><span>Giá thuê đề xuất</span><strong>{money(contract.terms?.monthlyRent)}<small> / tháng</small></strong></div><div><span>Thời hạn</span><strong>{contract.terms?.durationMonths} tháng</strong></div><div><span>Bắt đầu</span><strong>{date(contract.terms?.startDate)}</strong></div><div><span>Tiền cọc</span><strong>{money(contract.terms?.depositAmount)}</strong></div></div>
             {contract.status === "pending_owner" && <div className="contract-action-bar"><p><Icon name="bell" size={15} /> Người thuê đang chờ bạn xem xét điều khoản.</p><div><button className="button-secondary" type="button" onClick={() => setEditingContract(contract)} disabled={saving}>Thương lượng</button><button className="contract-reject-button" type="button" onClick={() => action(contract, "reject")} disabled={saving}>Từ chối</button><button className="button-primary" type="button" onClick={() => action(contract, "accept")} disabled={saving}><Icon name="check" size={15} />Duyệt đề nghị</button></div></div>}
             {contract.status === "pending_tenant" && <div className="contract-waiting-note"><Icon name="bell" size={15} /> Bạn đã duyệt phiên bản này. Đang chờ người thuê xác nhận.</div>}
             {contract.status === "signed" && <div className="contract-waiting-note contract-signed-note"><Icon name="check" size={15} /> Đã lưu hợp đồng cùng hồ sơ người thuê và gắn phòng này ở trạng thái đang thuê.</div>}
-            {contract.status === "rejected" && <div className="contract-closed-note">Đề nghị đã bị từ chối; phòng đã được trả lại danh sách phòng trống.</div>}
-            {contract.status === "cancelled" && <div className="contract-closed-note">Đề nghị thuê đã được hủy.</div>}
+            {contract.status === "rejected" && <div className="contract-closed-note">{isRenewal ? "Yêu cầu gia hạn đã bị từ chối; hợp đồng hiện tại vẫn được giữ nguyên." : "Đề nghị đã bị từ chối; phòng đã được trả lại danh sách phòng trống."}</div>}
+            {contract.status === "cancelled" && <div className="contract-closed-note">{isRenewal ? "Yêu cầu gia hạn đã được rút." : "Đề nghị thuê đã được hủy."}</div>}
             <details className="contract-document-details"><summary><Icon name="file" size={15} /> Xem bản thỏa thuận và lịch sử <span>{contract.history?.length || 0} thao tác</span></summary><ContractDocument contract={contract} /></details>
           </article>;
         })}

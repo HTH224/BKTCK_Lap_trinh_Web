@@ -31,6 +31,18 @@ function addMonths(date, months) {
   return result;
 }
 
+function renewalStartDate(endDate) {
+  const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" })
+    .formatToParts(new Date());
+  const values = Object.fromEntries(todayParts.map(({ type, value }) => [type, value]));
+  const today = `${values.year}-${values.month}-${values.day}`;
+  const next = new Date(endDate);
+  next.setUTCHours(0, 0, 0, 0);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const nextDay = next.toISOString().slice(0, 10);
+  return nextDay > today ? nextDay : today;
+}
+
 function readTerms(raw = {}, fallback = {}) {
   const monthlyRent = Number(raw.monthlyRent ?? fallback.monthlyRent);
   const depositMonths = Number(raw.depositMonths ?? fallback.depositMonths ?? 1);
@@ -254,9 +266,61 @@ router.post("/", async (req, res, next) => {
   }
 });
 
+router.post("/:id/renewal", async (req, res, next) => {
+  try {
+    if (!databaseReady(res)) return;
+    if (actorRole(req) !== "tenant") return res.status(403).json({ message: "Chỉ người thuê của hợp đồng mới được gửi yêu cầu gia hạn." });
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ message: "Mã hợp đồng không hợp lệ." });
+
+    const current = await Contract.findOne({ _id: req.params.id, tenantId: req.auth.sub, status: "signed" });
+    if (!current) return res.status(404).json({ message: "Không tìm thấy hợp đồng đang có hiệu lực để gia hạn." });
+    const existingRequest = await Contract.exists({ renewalOf: current._id, status: { $in: activeStatuses } });
+    if (existingRequest) return res.status(409).json({ message: "Yêu cầu gia hạn cho hợp đồng này đang chờ xử lý." });
+
+    const room = await Room.findOne({ _id: current.roomId, ownerId: current.ownerId, status: "occupied" });
+    if (!room) return res.status(409).json({ message: "Phòng hiện không còn ở trạng thái đang thuê nên chưa thể gia hạn." });
+    await repairContractPartyNames(current);
+    const partyResult = readPartyInput(req.body.tenant, current.tenant.toObject(), true);
+    if (partyResult.error) return res.status(400).json({ message: partyResult.error });
+
+    const termsResult = readTerms(req.body.terms, {
+      ...current.terms.toObject(),
+      startDate: renewalStartDate(current.terms.endDate),
+    });
+    if (termsResult.error) return res.status(400).json({ message: termsResult.error });
+    if (termsResult.terms.startDate <= current.terms.endDate) {
+      return res.status(400).json({ message: "Ngày bắt đầu gia hạn phải sau ngày kết thúc hợp đồng hiện tại." });
+    }
+
+    const account = await User.findById(req.auth.sub).select("email");
+    if (!account) return res.status(401).json({ message: "Tài khoản người thuê không còn tồn tại." });
+    const renewal = await Contract.create({
+      ownerId: current.ownerId,
+      tenantId: current.tenantId,
+      roomId: current.roomId,
+      roomSnapshot: current.roomSnapshot.toObject ? current.roomSnapshot.toObject() : current.roomSnapshot,
+      owner: current.owner.toObject(),
+      tenant: { ...current.tenant.toObject(), ...partyResult.party },
+      propertyAddress: current.propertyAddress,
+      terms: termsResult.terms,
+      status: "pending_owner",
+      proposedBy: "tenant",
+      renewalOf: current._id,
+    });
+    renewal.history.push(historyItem(req, "proposed", renewal, `Người thuê đề nghị gia hạn hợp đồng phòng ${room.roomNumber}.`));
+    await renewal.save();
+    return res.status(201).json({ contract: renewal, renewalOf: current._id });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ message: "Yêu cầu gia hạn đã được tạo. Hãy tải lại danh sách hợp đồng." });
+    return next(error);
+  }
+});
+
 router.post("/:id/accept", async (req, res, next) => {
   let createdTenantId = null;
   let roomBecameOccupied = false;
+  let renewalRoomRentBefore = null;
+  let renewalRoomRentChanged = false;
   let signedContractId = null;
   try {
     if (!databaseReady(res)) return;
@@ -284,6 +348,16 @@ router.post("/:id/accept", async (req, res, next) => {
     const existingTenant = await Tenant.findOne({ ownerId: contract.ownerId, email: contract.tenant.email });
     if (existingTenant && String(existingTenant.roomId) !== String(contract.roomId)) {
       return res.status(409).json({ message: "Tài khoản này đang gắn với một phòng khác. Chủ trọ cần kết thúc hồ sơ cũ trước khi ký." });
+    }
+    const isRenewal = Boolean(contract.renewalOf);
+    if (isRenewal && !existingTenant) {
+      return res.status(409).json({ message: "Không tìm thấy hồ sơ thuê hiện tại để hoàn tất gia hạn. Hãy nhờ chủ trọ kiểm tra hồ sơ người thuê." });
+    }
+    const roomBeforeSigning = isRenewal
+      ? await Room.findOne({ _id: contract.roomId, ownerId: contract.ownerId, status: "occupied" })
+      : null;
+    if (isRenewal && !roomBeforeSigning) {
+      return res.status(409).json({ message: "Phòng không còn ở trạng thái đang thuê nên chưa thể hoàn tất gia hạn." });
     }
 
     const now = new Date();
@@ -318,12 +392,22 @@ router.post("/:id/accept", async (req, res, next) => {
       createdTenantId = created.id;
     }
 
-    const roomUpdate = await Room.updateOne(
-      { _id: signed.roomId, ownerId: signed.ownerId, status: "reserved" },
-      { $set: { status: "occupied" } }
-    );
-    if (roomUpdate.modifiedCount !== 1) throw new Error("Phòng không còn ở trạng thái đã giữ chỗ.");
-    roomBecameOccupied = true;
+    if (isRenewal) {
+      renewalRoomRentBefore = roomBeforeSigning.monthlyRent;
+      const roomUpdate = await Room.updateOne(
+        { _id: signed.roomId, ownerId: signed.ownerId, status: "occupied" },
+        { $set: { monthlyRent: signed.terms.monthlyRent } }
+      );
+      if (roomUpdate.matchedCount !== 1) throw new Error("Phòng không còn ở trạng thái đang thuê.");
+      renewalRoomRentChanged = Number(renewalRoomRentBefore) !== Number(signed.terms.monthlyRent);
+    } else {
+      const roomUpdate = await Room.updateOne(
+        { _id: signed.roomId, ownerId: signed.ownerId, status: "reserved" },
+        { $set: { status: "occupied" } }
+      );
+      if (roomUpdate.modifiedCount !== 1) throw new Error("Phòng không còn ở trạng thái đã giữ chỗ.");
+      roomBecameOccupied = true;
+    }
 
     signed.history.push(historyItem(req, "signed", signed, "Người thuê xác nhận; hai bên đã thống nhất phiên bản điều khoản này."));
     await signed.save();
@@ -336,6 +420,13 @@ router.post("/:id/accept", async (req, res, next) => {
       ).catch(() => {});
       if (createdTenantId) await Tenant.deleteOne({ _id: createdTenantId }).catch(() => {});
       if (roomBecameOccupied) await Room.updateOne({ _id: (await Contract.findById(signedContractId))?.roomId, status: "occupied" }, { $set: { status: "reserved" } }).catch(() => {});
+      if (renewalRoomRentChanged) {
+        const signedContract = await Contract.findById(signedContractId).select("roomId ownerId terms.monthlyRent");
+        await Room.updateOne(
+          { _id: signedContract?.roomId, ownerId: signedContract?.ownerId, status: "occupied", monthlyRent: signedContract?.terms?.monthlyRent },
+          { $set: { monthlyRent: renewalRoomRentBefore } }
+        ).catch(() => {});
+      }
     }
     if (error.code === 11000) return res.status(409).json({ message: "Hồ sơ người thuê đã tồn tại. Hãy kiểm tra lại danh sách người thuê." });
     return next(error);
@@ -400,7 +491,7 @@ router.post("/:id/reject", async (req, res, next) => {
     contract.status = "rejected";
     contract.history.push(historyItem(req, "rejected", contract, "Chủ trọ từ chối đề nghị thuê."));
     await contract.save();
-    await releaseReservation(contract);
+    if (!contract.renewalOf) await releaseReservation(contract);
     return res.json({ contract });
   } catch (error) {
     return next(error);
@@ -416,7 +507,7 @@ router.post("/:id/cancel", async (req, res, next) => {
     contract.status = "cancelled";
     contract.history.push(historyItem(req, "cancelled", contract, actorRole(req) === "owner" ? "Chủ trọ hủy đề nghị thuê." : "Người thuê rút đề nghị thuê."));
     await contract.save();
-    await releaseReservation(contract);
+    if (!contract.renewalOf) await releaseReservation(contract);
     return res.json({ contract });
   } catch (error) {
     return next(error);

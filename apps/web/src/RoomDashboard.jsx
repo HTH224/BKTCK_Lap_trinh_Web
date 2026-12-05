@@ -6,6 +6,7 @@ import RoomDialog from "./RoomDialog";
 import TenantManagement from "./TenantManagement";
 import ContractManagement from "./ContractManagement";
 import BillManagement from "./BillManagement";
+import NotificationCenter from "./NotificationCenter";
 
 const statusLabels = {
   available: "Còn trống",
@@ -178,7 +179,7 @@ export default function RoomDashboard({ view = "overview" }) {
       <main className="dashboard-main" id="tong-quan">
         <header className="topbar">
           <div className="breadcrumb"><span>Không gian của tôi</span><b>/</b><strong>{{ tenants: "Người thuê", rooms: "Quản lý phòng", contracts: "Hợp đồng", bills: "Hóa đơn" }[activeView] || "Tổng quan"}</strong></div>
-          <div className="topbar-right"><span className="date-label">{today}</span><span className="topbar-divider" /><span className="online-pill"><i /> Đang hoạt động</span></div>
+          <div className="topbar-right"><span className="date-label">{today}</span><span className="topbar-divider" /><span className="online-pill"><i /> Đang hoạt động</span><NotificationCenter /></div>
         </header>
 
         <div className="dashboard-content" id="phong-tro">

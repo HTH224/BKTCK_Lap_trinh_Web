@@ -18,14 +18,24 @@ function initialTenantName(contract, user) {
   return name && name.toLocaleLowerCase("vi") !== emailAlias.toLocaleLowerCase("vi") ? name : "";
 }
 
-export default function ContractComposer({ room, contract, role = "tenant", user, onClose, onSubmit, saving }) {
+function renewalStartDate(contract) {
+  const today = todayValue();
+  const endDate = new Date(contract?.terms?.endDate || "");
+  if (Number.isNaN(endDate.getTime())) return today;
+  endDate.setUTCHours(0, 0, 0, 0);
+  endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const nextDay = endDate.toISOString().slice(0, 10);
+  return nextDay > today ? nextDay : today;
+}
+
+export default function ContractComposer({ room, contract, role = "tenant", mode = "proposal", user, onClose, onSubmit, saving }) {
   const [error, setError] = useState("");
   const [form, setForm] = useState({
     propertyAddress: contract?.propertyAddress || room?.propertyAddress || "",
     monthlyRent: String(contract?.terms?.monthlyRent ?? room?.monthlyRent ?? ""),
     depositMonths: String(contract?.terms?.depositMonths ?? 1),
     durationMonths: String(contract?.terms?.durationMonths ?? 12),
-    startDate: contract?.terms?.startDate?.slice(0, 10) || todayValue(),
+    startDate: mode === "renewal" ? renewalStartDate(contract) : contract?.terms?.startDate?.slice(0, 10) || todayValue(),
     paymentDueDay: String(contract?.terms?.paymentDueDay ?? 5),
     paymentMethod: contract?.terms?.paymentMethod || "Chuyển khoản",
     electricityPrice: String(contract?.terms?.electricityPrice ?? 3500),
@@ -91,8 +101,8 @@ export default function ContractComposer({ room, contract, role = "tenant", user
       <section className="room-modal contract-composer" role="dialog" aria-modal="true" aria-labelledby="contract-composer-title">
         <div className="modal-heading">
           <div>
-            <span className="form-kicker">HỢP ĐỒNG THUÊ NHÀ · DỰ THẢO</span>
-            <h2 id="contract-composer-title">{role === "owner" ? "Gửi điều khoản đã điều chỉnh" : contract ? "Đề xuất điều khoản mới" : `Đề nghị thuê phòng ${roomLabel}`}</h2>
+            <span className="form-kicker">HỢP ĐỒNG THUÊ NHÀ · {mode === "renewal" ? "ĐỀ NGHỊ GIA HẠN" : "DỰ THẢO"}</span>
+            <h2 id="contract-composer-title">{mode === "renewal" ? "Đề nghị gia hạn hợp đồng" : role === "owner" ? "Gửi điều khoản đã điều chỉnh" : contract ? "Đề xuất điều khoản mới" : `Đề nghị thuê phòng ${roomLabel}`}</h2>
             <p>Hai bên có thể thương lượng trước khi xác nhận phiên bản cuối.</p>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Đóng" disabled={saving}><Icon name="close" /></button>

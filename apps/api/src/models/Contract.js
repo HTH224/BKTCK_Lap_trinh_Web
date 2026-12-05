@@ -52,6 +52,7 @@ const contractSchema = new mongoose.Schema({
     default: "pending_owner",
     index: true,
   },
+  renewalOf: { type: mongoose.Schema.Types.ObjectId, ref: "Contract", default: null, index: true },
   proposedBy: { type: String, enum: ["owner", "tenant"], required: true },
   ownerAcceptedAt: { type: Date, default: null },
   tenantAcceptedAt: { type: Date, default: null },
@@ -61,5 +62,6 @@ const contractSchema = new mongoose.Schema({
 
 contractSchema.index({ roomId: 1, status: 1 });
 contractSchema.index({ tenantId: 1, status: 1 });
+contractSchema.index({ renewalOf: 1, status: 1 });
 
 export default mongoose.model("Contract", contractSchema);

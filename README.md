@@ -16,7 +16,9 @@ Website giúp chủ trọ quản lý phòng, người thuê, hợp đồng và h
 - Phân quyền chủ trọ và người thuê. Chỉ email chủ trọ được cấu hình mới quản lý dữ liệu.
 - Chủ trọ thêm, xem, sửa, xóa phòng; theo dõi người thuê và thỏa thuận hợp đồng.
 - Chủ trọ lập hóa đơn theo kỳ, nhập chỉ số điện nước, ghi khoản đã thu và xuất danh sách CSV.
+- Chủ trọ nhận thông báo trong ứng dụng khi tiền trọ hoặc hóa đơn đến hạn/quá hạn, khi có đề nghị thuê mới hoặc yêu cầu gia hạn; có thể đánh dấu đã đọc.
 - Người thuê xem phòng trống, gửi đề nghị hợp đồng, xem hồ sơ và chỉ đọc hóa đơn được gắn với tài khoản của mình.
+- Người thuê có thể gửi yêu cầu gia hạn từ hợp đồng đã ký; chủ trọ xem xét điều khoản và người thuê xác nhận phiên bản cuối.
 - Màn hình tự co giãn cho máy tính và điện thoại.
 
 ## Cấu trúc thư mục
@@ -25,7 +27,7 @@ Website giúp chủ trọ quản lý phòng, người thuê, hợp đồng và h
 apps/
   api/
     src/models/       # Các cấu trúc dữ liệu MongoDB
-    src/routes/       # API đăng nhập, phòng, người thuê, hợp đồng, hóa đơn
+    src/routes/       # API đăng nhập, phòng, người thuê, hợp đồng, hóa đơn, thông báo
     src/middleware/   # Kiểm tra đăng nhập và quyền chủ trọ
   web/
     src/              # Các trang React và CSS

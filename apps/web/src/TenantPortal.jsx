@@ -67,6 +67,7 @@ export default function TenantPortal({ view = "rooms" }) {
   const setActiveTab = (tab) => navigate(`/tenant/${tab}`);
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [editingContract, setEditingContract] = useState(null);
+  const [renewingContract, setRenewingContract] = useState(null);
   const [acceptedIds, setAcceptedIds] = useState({});
 
   const loadPortal = useCallback(async () => {
@@ -136,6 +137,22 @@ export default function TenantPortal({ view = "rooms" }) {
     await contractAction(editingContract, "counter", payload);
   }
 
+  async function sendRenewalRequest(contract, payload) {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await apiRequest(`/api/contracts/${contract._id}/renewal`, { method: "POST", body: payload });
+      setContracts((current) => [result.contract, ...current]);
+      setRenewingContract(null);
+      setNotice(`Đã gửi yêu cầu gia hạn phòng ${contract.roomSnapshot?.roomNumber || ""} cho chủ trọ.`);
+    } catch (requestError) {
+      setError(requestError.message || "Chưa gửi được yêu cầu gia hạn.");
+      throw requestError;
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const paymentStatus = tenant?.paymentStatus || "unpaid";
   const name = user?.fullName || user?.email || "Người thuê";
   const portalTitle = activeTab === "rooms" ? "Chọn nơi ở phù hợp" : "Không gian thuê của bạn";
@@ -185,15 +202,19 @@ export default function TenantPortal({ view = "rooms" }) {
             {contracts.length === 0 ? <div className="tenant-empty-card"><span className="tenant-state-icon"><Icon name="file" size={22} /></span><strong>Bạn chưa có đề nghị thuê</strong><p>Chọn một phòng đang trống để bắt đầu soạn dự thảo.</p><button className="button-primary" type="button" onClick={() => setActiveTab("rooms")}>Xem phòng đang trống</button></div> : <div className="contract-list tenant-contract-list">
               {contracts.map((contract) => {
                 const state = contractStatuses[contract.status] || contractStatuses.pending_owner;
+                const isRenewal = Boolean(contract.renewalOf);
+                const hasPendingRenewal = contracts.some((item) => String(item.renewalOf || "") === String(contract._id)
+                  && ["pending_owner", "pending_tenant"].includes(item.status));
                 return <article className="contract-card" key={contract._id}>
-                  <header className="contract-card-head"><div className="contract-card-room"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>PHÒNG {contract.roomSnapshot?.roomNumber || "—"}</small><strong>{contract.owner?.fullName || "Chủ trọ"}</strong><span>{contract.owner?.email}</span></div></div><div className="contract-card-state"><span className={`contract-status contract-status-${state.style}`}><i />{state.label}</span><small>Thời hạn {contract.terms?.durationMonths} tháng</small></div></header>
+                  <header className="contract-card-head"><div className="contract-card-room"><span className="contract-room-icon"><Icon name="rooms" size={17} /></span><div><small>{isRenewal ? "YÊU CẦU GIA HẠN" : `PHÒNG ${contract.roomSnapshot?.roomNumber || "—"}`}</small><strong>{contract.owner?.fullName || "Chủ trọ"}</strong><span>{contract.owner?.email}</span></div></div><div className="contract-card-state"><span className={`contract-status contract-status-${state.style}`}><i />{state.label}</span><small>Thời hạn {contract.terms?.durationMonths} tháng</small></div></header>
                   <div className="contract-card-summary"><div><span>Tiền thuê</span><strong>{money(contract.terms?.monthlyRent)}<small> / tháng</small></strong></div><div><span>Tiền cọc</span><strong>{money(contract.terms?.depositAmount)}</strong></div><div><span>Bắt đầu</span><strong>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(contract.terms?.startDate))}</strong></div><div><span>Địa chỉ</span><strong className="contract-address-value">{contract.propertyAddress}</strong></div></div>
-                  {contract.status === "pending_owner" && <div className="contract-waiting-note"><Icon name="bell" size={15} /> Đề nghị đã gửi. Bạn sẽ thấy phản hồi của chủ trọ tại đây.</div>}
+                  {contract.status === "pending_owner" && <div className="contract-waiting-note"><Icon name="bell" size={15} /> {isRenewal ? "Yêu cầu gia hạn đã gửi. Chủ trọ sẽ xem xét thời hạn và điều khoản mới." : "Đề nghị đã gửi. Bạn sẽ thấy phản hồi của chủ trọ tại đây."}</div>}
                   {contract.status === "pending_tenant" && <div className="tenant-sign-box"><label><input type="checkbox" checked={Boolean(acceptedIds[contract._id])} onChange={(event) => setAcceptedIds((current) => ({ ...current, [contract._id]: event.target.checked }))} />Tôi đã đọc phòng thuê, giá, tiền cọc, thời hạn, chi phí dịch vụ và đồng ý với phiên bản dự thảo này.</label><div><button className="button-secondary" type="button" onClick={() => setEditingContract(contract)} disabled={saving}>Đề xuất chỉnh sửa</button><button className="button-primary" type="button" disabled={saving || !acceptedIds[contract._id]} onClick={() => contractAction(contract, "accept")}><Icon name="check" size={15} />Xác nhận và hoàn tất</button></div></div>}
-                  {contract.status === "pending_owner" && <div className="tenant-contract-actions"><button className="button-secondary" type="button" onClick={() => { if (window.confirm("Rút đề nghị thuê phòng này?")) contractAction(contract, "cancel"); }} disabled={saving}>Rút đề nghị</button></div>}
-                  {contract.status === "signed" && <div className="contract-waiting-note contract-signed-note"><Icon name="check" size={15} /> Bản hợp đồng đã được lưu. Chủ trọ sẽ hoàn tất hồ sơ bàn giao phòng.</div>}
-                  {contract.status === "rejected" && <div className="contract-closed-note">Chủ trọ đã từ chối đề nghị này. Bạn có thể chọn một phòng khác nếu còn trống.</div>}
-                  {contract.status === "cancelled" && <div className="contract-closed-note">Đề nghị thuê đã được hủy.</div>}
+                  {contract.status === "pending_owner" && <div className="tenant-contract-actions"><button className="button-secondary" type="button" onClick={() => { if (window.confirm(isRenewal ? "Rút yêu cầu gia hạn này? Hợp đồng hiện tại vẫn được giữ nguyên." : "Rút đề nghị thuê phòng này?")) contractAction(contract, "cancel"); }} disabled={saving}>Rút {isRenewal ? "yêu cầu gia hạn" : "đề nghị"}</button></div>}
+                  {contract.status === "signed" && <div className="tenant-renewal-bar"><div className="contract-waiting-note contract-signed-note"><Icon name="check" size={15} /> Hợp đồng đã được xác nhận. Bạn có thể gửi yêu cầu gia hạn cho chủ trọ.</div>{!hasPendingRenewal && <button className="button-secondary" type="button" onClick={() => setRenewingContract(contract)} disabled={saving}><Icon name="file" size={15} /> Yêu cầu gia hạn</button>}</div>}
+                  {isRenewal && contract.status === "pending_tenant" && <div className="contract-waiting-note contract-signed-note"><Icon name="bell" size={15} /> Chủ trọ đã phản hồi. Hãy đọc kỹ ngày bắt đầu, giá thuê và chi phí trước khi xác nhận gia hạn.</div>}
+                  {contract.status === "rejected" && <div className="contract-closed-note">{isRenewal ? "Chủ trọ đã từ chối gia hạn; hợp đồng hiện tại vẫn được giữ nguyên." : "Chủ trọ đã từ chối đề nghị này. Bạn có thể chọn một phòng khác nếu còn trống."}</div>}
+                  {contract.status === "cancelled" && <div className="contract-closed-note">{isRenewal ? "Yêu cầu gia hạn đã được rút." : "Đề nghị thuê đã được hủy."}</div>}
                   <details className="contract-document-details" open={contract.status === "pending_tenant"}><summary><Icon name="file" size={15} /> Đọc toàn bộ dự thảo hợp đồng <span>{contract.history?.length || 0} thao tác</span></summary><ContractDocument contract={contract} /></details>
                 </article>;
               })}
@@ -230,6 +251,7 @@ export default function TenantPortal({ view = "rooms" }) {
       </section>
       {selectedRoom && <ContractComposer room={selectedRoom} role="tenant" user={user} onClose={() => setSelectedRoom(null)} onSubmit={(payload) => sendContractRequest(selectedRoom, payload)} saving={saving} />}
       {editingContract && <ContractComposer contract={editingContract} role="tenant" user={user} onClose={() => setEditingContract(null)} onSubmit={submitCounter} saving={saving} />}
+      {renewingContract && <ContractComposer contract={renewingContract} role="tenant" mode="renewal" user={user} onClose={() => setRenewingContract(null)} onSubmit={(payload) => sendRenewalRequest(renewingContract, payload)} saving={saving} />}
     </main>
   );
 }
