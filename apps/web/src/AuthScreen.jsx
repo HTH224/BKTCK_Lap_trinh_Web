@@ -12,7 +12,7 @@ export default function AuthScreen() {
   const [databaseReady, setDatabaseReady] = useState(false);
 
   useEffect(() => {
-    fetch("/api/health")
+    fetch(`${import.meta.env.VITE_API_URL}/api/health`)
       .then((response) => {
         if (!response.ok) throw new Error("API chưa phản hồi.");
         return response.json();
