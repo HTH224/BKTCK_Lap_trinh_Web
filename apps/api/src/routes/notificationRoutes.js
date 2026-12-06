@@ -136,7 +136,9 @@ router.get("/", async (req, res, next) => {
     if (!databaseReady(res)) return;
     const ownerId = req.auth.sub;
     const items = await buildCurrentNotifications(ownerId);
-    await Notification.updateMany({ ownerId }, { $set: { active: false } });
+    // Payment requests are created by the payment flow and stay visible until
+    // the owner confirms or rejects them. Rebuild only the scheduled alerts.
+    await Notification.updateMany({ ownerId, type: { $ne: "payment_request" } }, { $set: { active: false } });
     await Promise.all(items.map((item) => Notification.findOneAndUpdate(
       { ownerId, key: item.key },
       {

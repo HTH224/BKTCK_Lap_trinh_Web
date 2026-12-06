@@ -59,6 +59,9 @@ export default function TenantPortal({ view = "rooms" }) {
   const [tenant, setTenant] = useState(null);
   const [rooms, setRooms] = useState([]);
   const [contracts, setContracts] = useState([]);
+  const [paymentSummary, setPaymentSummary] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("bank_transfer");
+  const [transactionReference, setTransactionReference] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -73,17 +76,19 @@ export default function TenantPortal({ view = "rooms" }) {
   const loadPortal = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [roomResult, contractResult, tenantResult, billResult] = await Promise.allSettled([
+    const [roomResult, contractResult, tenantResult, billResult, paymentResult] = await Promise.allSettled([
       apiRequest("/api/rooms/available"),
       apiRequest("/api/contracts"),
       apiRequest("/api/tenants/me"),
       apiRequest("/api/bills/my"),
+      apiRequest("/api/payments/my"),
     ]);
     if (roomResult.status === "fulfilled") setRooms(roomResult.value.rooms || []);
     if (contractResult.status === "fulfilled") setContracts(contractResult.value.contracts || []);
     if (tenantResult.status === "fulfilled") setTenant(tenantResult.value.tenant);
     if (billResult.status === "fulfilled") setTenantBills(billResult.value.bills || []);
-    const failed = [roomResult, contractResult, tenantResult, billResult].find((result) => result.status === "rejected");
+    if (paymentResult.status === "fulfilled") setPaymentSummary(paymentResult.value.summary || null);
+    const failed = [roomResult, contractResult, tenantResult, billResult, paymentResult].find((result) => result.status === "rejected");
     if (failed) setError(failed.reason?.message || "Chưa tải được dữ liệu.");
     setLoading(false);
   }, [apiRequest, setTenantBills]);
@@ -148,6 +153,29 @@ export default function TenantPortal({ view = "rooms" }) {
     } catch (requestError) {
       setError(requestError.message || "Chưa gửi được yêu cầu gia hạn.");
       throw requestError;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitPaymentRequest(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const result = await apiRequest("/api/payments/my", {
+        method: "POST",
+        body: {
+          billingMonth: paymentSummary?.billingMonth,
+          method: paymentMethod,
+          transactionReference: transactionReference.trim(),
+        },
+      });
+      setPaymentSummary(result.summary || null);
+      setTransactionReference("");
+      setNotice(result.message || "Đã gửi xác nhận thanh toán cho chủ trọ.");
+    } catch (requestError) {
+      setError(requestError.message || "Chưa gửi được xác nhận thanh toán.");
     } finally {
       setSaving(false);
     }
@@ -224,6 +252,21 @@ export default function TenantPortal({ view = "rooms" }) {
 
           {activeTab === "bills" && <section className="tenant-bills-section">
             <div className="rental-catalog-heading"><div><span className="section-kicker">ĐIỆN, NƯỚC VÀ DỊCH VỤ</span><h2>Hóa đơn của bạn</h2><p>Thông tin được chủ trọ lập và quản lý. Bạn có thể xem số sử dụng, khoản đã thu và số tiền còn lại.</p></div><button className="button-secondary" type="button" onClick={loadPortal}><Icon name="arrow" size={15} /> Làm mới</button></div>
+            {paymentSummary?.tenant ? <section className="tenant-payment-request">
+              <header className="tenant-payment-request-head"><div><span className="section-kicker">THANH TOÁN THÁNG {paymentSummary.billingMonth}</span><h3>Khoản cần thanh toán</h3><p>Tiền thuê còn thiếu cộng với hóa đơn điện nước, dịch vụ còn thiếu của kỳ này.</p></div><span className="tenant-payment-total">{money(paymentSummary.totalDue)}</span></header>
+              <div className="tenant-payment-breakdown"><div><span>Tiền phòng còn thiếu</span><strong>{money(paymentSummary.rentDue)}</strong></div><div><span>Điện, nước và dịch vụ còn thiếu</span><strong>{money(paymentSummary.utilityDue)}</strong></div></div>
+              {!paymentSummary.utilityBill && <p className="tenant-payment-hint"><Icon name="bell" size={14} /> Chủ trọ chưa lập hóa đơn điện nước kỳ này; khoản này sẽ được cộng vào tổng khi hóa đơn có sẵn.</p>}
+              {paymentSummary.latestPayment?.status === "pending" && <div className="tenant-payment-result pending"><Icon name="bell" size={15} /><span>Bạn đã gửi xác nhận bằng {paymentSummary.latestPayment.methodLabel?.toLowerCase() || "phương thức đã chọn"}. Đang chờ chủ trọ kiểm tra.</span></div>}
+              {paymentSummary.latestPayment?.status === "confirmed" && paymentSummary.totalDue === 0 && <div className="tenant-payment-result confirmed"><Icon name="check" size={15} /><span>Chủ trọ đã xác nhận khoản thanh toán tháng này.</span></div>}
+              {paymentSummary.latestPayment?.status === "rejected" && <div className="tenant-payment-result rejected"><Icon name="bell" size={15} /><span>Chủ trọ chưa xác nhận: {paymentSummary.latestPayment.resolutionNote}</span></div>}
+              {paymentSummary.totalDue > 0 && paymentSummary.latestPayment?.status !== "pending" ? <form className="tenant-payment-form" onSubmit={submitPaymentRequest}>
+                <span className="tenant-payment-form-label">Chọn phương thức thanh toán</span>
+                <div className="tenant-payment-methods"><button className={paymentMethod === "bank_transfer" ? "selected" : ""} type="button" onClick={() => setPaymentMethod("bank_transfer")}><Icon name="receipt" size={17} /><span><strong>Chuyển khoản</strong><small>Quét mã QR hoặc nhập thông tin tài khoản</small></span></button><button className={paymentMethod === "cash" ? "selected" : ""} type="button" onClick={() => setPaymentMethod("cash")}><Icon name="cash" size={17} /><span><strong>Tiền mặt</strong><small>Chủ trọ xác nhận sau khi nhận tiền</small></span></button></div>
+                {paymentMethod === "bank_transfer" && <div className="tenant-bank-transfer"><img src="/images/owner-bank-qr.jpg" alt="Mã QR nhận tiền thuê nhà của chủ trọ" /><div className="tenant-bank-details"><span className="section-kicker">THÔNG TIN NHẬN TIỀN</span><strong>MB Bank</strong><div><span>Chủ tài khoản</span><b>HOANG TUAN HUY</b></div><div><span>Số tài khoản</span><b>99903422042007</b></div><p>Chuyển đúng tổng số tiền <strong>{money(paymentSummary.totalDue)}</strong>. Sau khi chuyển khoản, bạn có thể nhập mã giao dịch để chủ trọ đối soát nhanh hơn.</p><label>Mã giao dịch (nếu có)<input value={transactionReference} onChange={(event) => setTransactionReference(event.target.value)} maxLength={120} placeholder="Ví dụ: FT123456789" /></label></div></div>}
+                <button className="button-primary tenant-payment-submit" type="submit" disabled={saving}>{saving ? "Đang gửi…" : paymentMethod === "cash" ? "Báo đã thanh toán tiền mặt" : "Báo đã chuyển khoản"}<Icon name="arrow" size={15} /></button>
+                <p className="tenant-payment-hint"><Icon name="lock" size={14} /> Trạng thái chỉ được cập nhật sau khi chủ trọ xác nhận đã nhận tiền.</p>
+              </form> : paymentSummary.totalDue === 0 && paymentSummary.latestPayment?.status !== "confirmed" && <div className="tenant-payment-result confirmed"><Icon name="check" size={15} /><span>Kỳ này không còn khoản phải thanh toán.</span></div>}
+            </section> : <div className="tenant-empty-card tenant-payment-unlinked"><span className="tenant-state-icon"><Icon name="receipt" size={22} /></span><strong>Chưa có khoản thanh toán gắn với tài khoản</strong><p>Sau khi chủ trọ liên kết hồ sơ thuê với hợp đồng của bạn, tổng tiền tháng sẽ hiển thị tại đây.</p></div>}
             {bills.length === 0 ? <div className="tenant-empty-card"><span className="tenant-state-icon"><Icon name="receipt" size={22} /></span><strong>Chưa có hóa đơn điện nước</strong><p>Khi chủ trọ lập hóa đơn cho phòng của bạn, hóa đơn sẽ xuất hiện tại đây.</p><button className="button-secondary" type="button" onClick={loadPortal}>Kiểm tra hóa đơn</button></div> : <div className="tenant-bill-list">
               {bills.map((bill) => <article className="tenant-bill-card" key={bill._id}>
                 <header className="tenant-bill-header"><div><span className="section-kicker">{bill.invoiceNumber}</span><h3>{formatBillMonth(bill.billingMonth)}</h3><p>Phòng {bill.room?.roomNumber || tenant?.room?.roomNumber || "—"} · Hạn thanh toán {formatBillDate(bill.dueDate)}</p></div><span className={`bill-status bill-status-${bill.paymentStatus}`}><i />{utilityPaymentLabels[bill.paymentStatus] || "Chưa thanh toán"}</span></header>

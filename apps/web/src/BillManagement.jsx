@@ -225,6 +225,7 @@ export default function BillManagement() {
   const removeOwnerBill = useBillingStore((state) => state.removeOwnerBill);
   const [month, setMonth] = useState(currentMonth);
   const [tenants, setTenants] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -238,12 +239,14 @@ export default function BillManagement() {
     setLoading(true);
     setError("");
     try {
-      const [billResult, optionResult] = await Promise.all([
+      const [billResult, optionResult, paymentResult] = await Promise.all([
         apiRequest(`/api/bills?month=${encodeURIComponent(month)}`),
         apiRequest(`/api/bills/options?month=${encodeURIComponent(month)}`),
+        apiRequest(`/api/payments?month=${encodeURIComponent(month)}`),
       ]);
       setOwnerBills(billResult.bills || []);
       setTenants(optionResult.tenants || []);
+      setPayments(paymentResult.payments || []);
     } catch (loadError) {
       setError(loadError.message || "Chưa tải được hóa đơn.");
     } finally {
@@ -303,6 +306,26 @@ export default function BillManagement() {
     }
   }
 
+  async function resolvePayment(payment, action) {
+    if (action === "confirm" && !window.confirm(`Xác nhận đã nhận ${money(payment.totalAmount)} từ ${payment.tenant?.fullName || "người thuê"} phòng ${payment.room?.roomNumber || "—"}?`)) return;
+    const reason = action === "reject" ? window.prompt("Lý do chưa thể xác nhận khoản thanh toán này:") : "";
+    if (action === "reject" && reason === null) return;
+    setSaving(true);
+    setError("");
+    try {
+      await apiRequest(`/api/payments/${payment._id}/${action}`, {
+        method: "POST",
+        body: action === "reject" ? { reason: reason.trim() } : {},
+      });
+      setNotice(action === "confirm" ? "Đã xác nhận thu tiền và cập nhật trạng thái tiền trọ, hóa đơn." : "Đã từ chối xác nhận; người thuê có thể kiểm tra và gửi lại.");
+      await load();
+    } catch (actionError) {
+      setError(actionError.message || "Chưa xử lý được xác nhận thanh toán.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function openCreate() {
     setEditingBill(null);
     setDialogOpen(true);
@@ -319,6 +342,15 @@ export default function BillManagement() {
       <article><span className="bill-summary-symbol collected"><Icon name="check" size={18} /></span><div><small>ĐÃ THU</small><strong>{money(totals.paid)}</strong><span>Ghi nhận thanh toán</span></div></article>
       <article><span className="bill-summary-symbol outstanding"><Icon name="bell" size={18} /></span><div><small>CÒN PHẢI THU</small><strong>{money(totals.remaining)}</strong><span>{bills.filter((bill) => bill.amountDue > 0).length} hóa đơn chưa đủ</span></div></article>
     </div>
+
+    <section className="bill-list-panel payment-review-panel">
+      <div className="bill-list-heading"><div><h3>Xác nhận thanh toán của người thuê</h3><p>Kiểm tra phương thức và số tiền trước khi ghi nhận đã thu · {monthLabel(month)}.</p></div><span className="payment-request-count">{payments.filter((payment) => payment.status === "pending").length} đang chờ</span></div>
+      {loading ? <div className="payment-review-empty"><span className="spinner" /> Đang tải xác nhận thanh toán…</div> : payments.length === 0 ? <div className="payment-review-empty"><span className="empty-icon"><Icon name="check" size={20} /></span><strong>Chưa có xác nhận thanh toán trong kỳ này</strong><p>Khi người thuê báo đã chuyển khoản hoặc nộp tiền mặt, yêu cầu sẽ hiển thị tại đây.</p></div> : <div className="payment-review-list">{payments.map((payment) => <article className="payment-review-card" key={payment._id}>
+        <div className="payment-review-person"><span className="tenant-state-icon"><Icon name={payment.method === "cash" ? "people" : "receipt"} size={18} /></span><div><strong>{payment.tenant?.fullName || "Người thuê"} · Phòng {payment.room?.roomNumber || "—"}</strong><span>{payment.tenant?.email}{payment.tenant?.phone ? ` · ${payment.tenant.phone}` : ""}</span><small>Gửi lúc {date(payment.createdAt)} · {payment.methodLabel}</small></div></div>
+        <div className="payment-review-amount"><span>Tiền trọ {money(payment.rentAmount)} + điện nước {money(payment.utilityAmount)}</span><strong>{money(payment.totalAmount)}</strong>{payment.transactionReference && <small>Mã giao dịch: {payment.transactionReference}</small>}</div>
+        <div className="payment-review-actions"><span className={`payment-review-status status-${payment.status}`}>{payment.status === "pending" ? "Chờ xác nhận" : payment.status === "confirmed" ? "Đã xác nhận" : "Đã từ chối"}</span>{payment.status === "pending" && <><button className="button-secondary" type="button" onClick={() => resolvePayment(payment, "reject")} disabled={saving}>Từ chối</button><button className="button-primary" type="button" onClick={() => resolvePayment(payment, "confirm")} disabled={saving}><Icon name="check" size={14} /> Đã nhận tiền</button></>}{payment.status === "rejected" && payment.resolutionNote && <small>{payment.resolutionNote}</small>}</div>
+      </article>)}</div>}
+    </section>
 
     <section className="bill-list-panel">
       <div className="bill-list-heading"><div><h3>Danh sách hóa đơn</h3><p>Hóa đơn được lưu theo người thuê và kỳ thanh toán.</p></div><button className="button-secondary" type="button" onClick={() => exportBills(filteredBills, month)} disabled={!filteredBills.length}><Icon name="file" size={15} /> Tải bảng CSV</button></div>

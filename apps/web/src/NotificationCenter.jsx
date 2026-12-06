@@ -19,6 +19,7 @@ function formatDate(value) {
 function notificationIcon(type) {
   if (type === "rent_due") return "receipt";
   if (type === "bill_due") return "receipt";
+  if (type === "payment_request") return "receipt";
   if (type === "renewal_request" || type === "contract_request") return "file";
   return "bell";
 }

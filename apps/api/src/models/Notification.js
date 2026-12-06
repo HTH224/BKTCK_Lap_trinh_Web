@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 const notificationSchema = new mongoose.Schema({
   ownerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   key: { type: String, required: true, trim: true, maxlength: 180 },
-  type: { type: String, enum: ["rent_due", "bill_due", "contract_request", "renewal_request"], required: true },
+  type: { type: String, enum: ["rent_due", "bill_due", "contract_request", "renewal_request", "payment_request"], required: true },
   title: { type: String, required: true, trim: true, maxlength: 100 },
   message: { type: String, required: true, trim: true, maxlength: 240 },
   href: { type: String, required: true, trim: true, maxlength: 120 },
