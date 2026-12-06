@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
 import Icon from "./Icon";
 
+const API_BASE_URL = String(import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 export default function AuthScreen() {
   const { register, login } = useAuth();
   const [mode, setMode] = useState("login");
@@ -12,7 +14,12 @@ export default function AuthScreen() {
   const [databaseReady, setDatabaseReady] = useState(false);
 
   useEffect(() => {
-    fetch("/api/health")
+    if (import.meta.env.PROD && !API_BASE_URL) {
+      setApiStatus("Chưa cấu hình địa chỉ API");
+      return undefined;
+    }
+
+    fetch(`${API_BASE_URL}/api/health`)
       .then((response) => {
         if (!response.ok) throw new Error("API chưa phản hồi.");
         return response.json();
@@ -22,6 +29,8 @@ export default function AuthScreen() {
         setDatabaseReady(data.databaseReady);
       })
       .catch(() => setApiStatus("Chưa kết nối được API"));
+
+    return undefined;
   }, []);
 
   function switchMode() {
